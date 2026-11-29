@@ -61,7 +61,10 @@ class AudioClip {
   AudioClip(const AudioClip&) = delete;
   AudioClip& operator=(const AudioClip&) = delete;
 
-  bool Open(AudioService* service, AudioBus bus, const std::string& filename);
+  bool Open(AudioService* service,
+            AudioBus bus,
+            const std::string& filename,
+            float pos = 0.0f);
   bool OpenMemory(AudioService* service,
                   AudioBus bus,
                   std::vector<uint8_t> bytes);
@@ -69,7 +72,7 @@ class AudioClip {
 
   bool IsOpen() const { return open_; }
 
-  // Only valid on the audio thread; the sound and its decoder belong to it.
+  // Only valid on the audio thread after the sound has been attached.
   ma_sound* sound() { return &sound_; }
 
   // Snapshots refreshed by the audio thread, safe to read from anywhere.
@@ -86,7 +89,13 @@ class AudioClip {
   friend class AudioService;
 
   bool LoadFile(AudioService* service, const std::string& filename);
+  // The decoder is private to the caller until Prepare attaches its sound.
+  bool InitializeDecoder(AudioService* service,
+                         const std::string& label,
+                         float pos = 0.0f);
   bool Prepare(AudioService* service, AudioBus bus, const std::string& label);
+  // Only after detaching the sound, or while the decoder is still private.
+  void ReleaseDecoder();
   void RefreshState();
   // Runs on the audio thread when the service is torn down; the owner still
   // holds the clip and will see it closed.
@@ -96,7 +105,9 @@ class AudioClip {
   std::vector<uint8_t> bytes_;
   ma_decoder decoder_ = {};
   ma_sound sound_ = {};
+  bool decoder_ready_ = false;
   bool open_ = false;
+  ma_uint64 initial_frame_ = 0;
 
   std::atomic<ma_uint64> cursor_frames_{0};
   std::atomic<ma_uint64> length_frames_{0};
@@ -140,8 +151,8 @@ class AudioService {
   // The engine belongs to the audio thread on everything that can run one.
   // Post() runs WORK there without waiting; RunSync() waits and runs inline
   // when it is already on that thread (or when the platform is single
-  // threaded).  Every decoder and mixer call goes through these two, which is
-  // what keeps that work off the frame loop.
+  // threaded). Unpublished decoders are prepared on the loading caller;
+  // attached sounds and all mixer calls go through these two.
   void Post(std::function<void()> work);
   void RunSync(const std::function<void()>& work);
   bool OnAudioThread() const;

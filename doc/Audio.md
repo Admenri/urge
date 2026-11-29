@@ -48,6 +48,15 @@ Linux、Android、Web 不假定有系统音源，需要随游戏提供可用文�
 参考 OxideAV、libdmusic、TinySoundFont/TinyMidiLoader 的 MIT 实现，版本和许可见 [LICENSES.md](LICENSES.md)。CC111 的资源约定见 [RPG Maker VX 资源规范](https://www.rpg-maker.fr/dl/monos/aide/vx/source/rpgvx/resource.html)。
 
 
+## MP3 播放与兼容回退
+
+MP3 优先使用 `third_party/dr_mp3` 中固定版本的 dr_mp3。Xing/Info 提供有效帧数时直接取得长度；LAME 编码延迟和末尾填充由解码器统一处理，读取、定位、游标和循环使用同一有效样本区间。没有有效帧数的 MP3 在初始化时扫描一次并缓存长度，不依据音量自动删除原本属于曲目的静音。
+
+文件读取、独立解码器初始化、时长查询以及新音轨的初始定位在请求方完成，准备好后才交给混音线程挂载；旧曲在准备期间继续播放。输出仍使用原有 miniaudio/SDL 管线，不增加音频缓冲。初始化仍是同步调用，因此不带时长信息的大文件可能让调用方等待，但不再为此占住正在供音的混音线程。
+
+无法可靠识别的 MP3 变体、可疑的 Xing/LAME 信息或新解码器初始化失败，会继续尝试 miniaudio 原有 MP3 解码器。原有 WAV、FLAC、Vorbis、Opus、WMA、MIDI 路径保留。对正在播放的同一 BGM/BGS 再次指定位置，以及 `AudioStream#seek`，仍沿用原有定位流程；任意音轨在任意时刻切换并不保证样本级连续。
+
+
 # Part II: Third-party reference notices
 
 The C++ readers and synthesizer are maintained in URGE. They use no Rust,
@@ -55,6 +64,33 @@ FFmpeg, FluidSynth, libdmusic, or TinySoundFont runtime library.
 
 The following MIT implementations informed the format parsing and synthesis.
 WMA wire tables in `wma_tables.inc` are adapted from OxideAV.
+
+## dr_mp3
+
+The MP3 backend uses the unmodified **dr_mp3 0.7.4** release from
+[mackron/dr_libs](https://github.com/mackron/dr_libs/tree/aec2dd20667f54acfdb66031217df6d240f56c52).
+The pinned source and checksum are documented in `third_party/dr_mp3/README.md`.
+URGE uses the MIT No Attribution (MIT-0) license option. minimp3's public-domain
+dedication is retained in the vendored header.
+
+```text
+Copyright 2023 David Reid
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies
+of the Software, and to permit persons to whom the Software is furnished to do
+so.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
 
 ## OxideAV WMA
 

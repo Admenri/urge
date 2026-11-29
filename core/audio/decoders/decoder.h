@@ -52,6 +52,9 @@ std::unique_ptr<Decoder> OpenMIDI(std::span<const uint8_t> bytes,
                                   std::string& error);
 std::unique_ptr<Decoder> OpenWMA(std::span<const uint8_t> bytes,
                                  std::string& error);
+std::unique_ptr<Decoder> OpenMP3(std::span<const uint8_t> bytes,
+                                 std::string& error);
 bool IsMIDI(std::span<const uint8_t> bytes);
 bool IsWMA(std::span<const uint8_t> bytes);
+bool IsMP3(std::span<const uint8_t> bytes);
 }  // namespace urge::audioformat

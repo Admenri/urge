@@ -110,7 +110,9 @@ ma_result InitMemory(void* user,
     return MA_INVALID_ARGS;
   std::span<const uint8_t> input(static_cast<const uint8_t*>(bytes), size);
   bool midi = IsMIDI(input);
-  if (!midi && !IsWMA(input))
+  bool wma = !midi && IsWMA(input);
+  bool mp3 = !midi && !wma && IsMP3(input);
+  if (!midi && !wma && !mp3)
     return MA_INVALID_FILE;
   std::unique_ptr<Source> source(new Source);
   std::string error;
@@ -119,11 +121,15 @@ ma_result InitMemory(void* user,
     if (user)
       bank = *static_cast<std::shared_ptr<const SoundBank>*>(user);
     source->decoder = OpenMIDI(input, std::move(bank), error);
-  } else {
+  } else if (wma) {
     source->decoder = OpenWMA(input, error);
+  } else {
+    source->decoder = OpenMP3(input, error);
   }
   if (!source->decoder) {
-    LOGGER_WARN("[Audio] {}", error);
+    // Unsupported MP3 variants continue through miniaudio's built-in backend.
+    if (!mp3)
+      LOGGER_WARN("[Audio] {}", error);
     return MA_INVALID_FILE;
   }
   auto config = ma_data_source_config_init();

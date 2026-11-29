@@ -93,7 +93,20 @@ bool SoundPlaying(ma_sound* sound) {
   return ma_sound_is_playing(sound) && !ma_sound_at_end(sound);
 }
 
-void ConfigurePlayback(ma_sound* sound, int32_t volume, int32_t pitch, float pos) {
+ma_uint64 PlaybackStartFrame(float pos) {
+  const double frames = static_cast<double>(pos) *
+                        AudioService::kEngineSampleRate / 1000.0;
+  if (frames > 0.0 &&
+      frames < static_cast<double>(std::numeric_limits<ma_uint64>::max())) {
+    return static_cast<ma_uint64>(frames);
+  }
+  return 0;
+}
+
+void ConfigurePlayback(ma_sound* sound,
+                       int32_t volume,
+                       int32_t pitch,
+                       float pos = 0.0f) {
   ma_sound_set_volume(sound, volume / 100.0f);
   ma_sound_set_pitch(sound, pitch / 100.0f);
   const double frames = static_cast<double>(pos) *
@@ -301,20 +314,24 @@ AudioClip::~AudioClip() {
 
 bool AudioClip::Open(AudioService* service,
                      AudioBus bus,
-                     const std::string& filename) {
+                     const std::string& filename,
+                     float pos) {
   Close();
 
   if (!service || filename.empty() || !LoadFile(service, filename))
     return false;
 
-  bool opened = false;
   const std::string label = "the audio file '" + filename + "'";
+  if (!InitializeDecoder(service, label, pos))
+    return false;
+
+  bool opened = false;
   service->RunSync([&] { opened = Prepare(service, bus, label); });
   return opened;
 }
 
 bool AudioClip::LoadFile(AudioService* service, const std::string& filename) {
-  // Read on the caller's thread; decode and attach the sound on the mixer.
+  // File reads and standalone decoder preparation stay on the caller.
   bytes_ = ReadWholeFile(filename);
   if (bytes_.empty())
     return false;
@@ -340,50 +357,83 @@ bool AudioClip::OpenMemory(AudioService* service,
     bytes_.clear();
     return false;
   }
+  if (!InitializeDecoder(service, "the video audio track"))
+    return false;
+
   bool opened = false;
   service->RunSync(
       [&] { opened = Prepare(service, bus, "the video audio track"); });
   return opened;
 }
 
-bool AudioClip::Prepare(AudioService* service,
-                        AudioBus bus,
-                        const std::string& label) {
+bool AudioClip::InitializeDecoder(AudioService* service,
+                                  const std::string& label,
+                                  float pos) {
+  // No sound can read this decoder yet. Initialization, length discovery and
+  // an initial seek can scan compressed audio, so finish them before handing
+  // the decoder to the mixer. The engine always uses this fixed format.
   ma_decoder_config config = ma_decoder_config_init(
-      ma_format_f32, ma_engine_get_channels(service->engine()),
-      ma_engine_get_sample_rate(service->engine()));
+      ma_format_f32, AudioService::kEngineChannels,
+      AudioService::kEngineSampleRate);
   config.ppCustomBackendVTables = kDecodingBackends;
   config.customBackendCount = kDecodingBackendCount;
   config.pCustomBackendUserData = &service->midi_font_;
   if (ma_decoder_init_memory(bytes_.data(), bytes_.size(), &config,
                              &decoder_) != MA_SUCCESS) {
     LOGGER_WARN("{} is in a format the mixer cannot decode", label);
-    bytes_.clear();
+    ReleaseDecoder();
     return false;
   }
+  decoder_ready_ = true;
 
   audioformat::ConfigureLoopPoints(decoder_);
+  ma_uint64 length = 0;
+  if (ma_decoder_get_length_in_pcm_frames(&decoder_, &length) == MA_SUCCESS)
+    length_frames_.store(length, std::memory_order_relaxed);
+
+  initial_frame_ = PlaybackStartFrame(pos);
+  if (initial_frame_ > 0)
+    ma_decoder_seek_to_pcm_frame(&decoder_, initial_frame_);
+  return true;
+}
+
+bool AudioClip::Prepare(AudioService* service,
+                        AudioBus bus,
+                        const std::string& label) {
+  if (!decoder_ready_)
+    return false;
+
   auto* source = reinterpret_cast<ma_data_source*>(&decoder_);
   if (ma_sound_init_from_data_source(service->engine(), source, 0,
                                      service->bus(bus),
                                      &sound_) != MA_SUCCESS) {
     LOGGER_WARN("{} could not be mixed", label);
-    ma_decoder_uninit(&decoder_);
-    decoder_ = {};
-    bytes_.clear();
+    sound_ = {};
+    ReleaseDecoder();
     return false;
   }
 
+  // Match the node time an initial sound seek would have set, without leaving
+  // a pending decoder seek for the first mix callback.
+  if (initial_frame_ > 0)
+    ma_node_set_time(&sound_, initial_frame_);
+
   service_ = service;
   open_ = true;
-
-  ma_uint64 length = 0;
-  if (ma_sound_get_length_in_pcm_frames(&sound_, &length) == MA_SUCCESS)
-    length_frames_.store(length, std::memory_order_relaxed);
-
   service->RegisterClip(this);
   RefreshState();
   return true;
+}
+
+void AudioClip::ReleaseDecoder() {
+  if (decoder_ready_)
+    ma_decoder_uninit(&decoder_);
+  decoder_ = {};
+  decoder_ready_ = false;
+  // Memory decoders may retain pointers into bytes_ until uninitialization.
+  bytes_.clear();
+  initial_frame_ = 0;
+  length_frames_.store(0, std::memory_order_relaxed);
 }
 
 void AudioClip::Close() {
@@ -393,13 +443,11 @@ void AudioClip::Close() {
         service_->UnregisterClip(this);
 
       ma_sound_uninit(&sound_);
-      ma_decoder_uninit(&decoder_);
       sound_ = {};
-      decoder_ = {};
       open_ = false;
     }
 
-    bytes_.clear();
+    ReleaseDecoder();
     service_ = nullptr;
     cursor_frames_.store(0, std::memory_order_relaxed);
     playing_.store(false, std::memory_order_relaxed);
@@ -432,13 +480,11 @@ void AudioClip::RefreshState() {
 void AudioClip::ShutdownFromService() {
   if (open_) {
     ma_sound_uninit(&sound_);
-    ma_decoder_uninit(&decoder_);
     sound_ = {};
-    decoder_ = {};
     open_ = false;
   }
 
-  bytes_.clear();
+  ReleaseDecoder();
   service_ = nullptr;
   cursor_frames_.store(0, std::memory_order_relaxed);
   playing_.store(false, std::memory_order_relaxed);
@@ -729,13 +775,13 @@ void AudioService::Play(AudioBus bus,
   // Load the replacement before touching any playing sound. A missing or
   // invalid file must not pause the BGM.
   auto clip = std::make_unique<AudioClip>();
-  if (!clip->Open(this, bus, filename))
+  if (!clip->Open(this, bus, filename, pos))
     return;
 
   RunSync([&] {
     ma_sound* sound = clip->sound();
     ma_sound_set_looping(sound, looping ? MA_TRUE : MA_FALSE);
-    ConfigurePlayback(sound, volume, pitch, pos);
+    ConfigurePlayback(sound, volume, pitch);
 
     const bool suspended =
         bus == AudioBus::kBGM && kernel_->Music(AudioBus::kME).Playing();
@@ -775,12 +821,15 @@ void AudioService::PlaySE(const std::string& filename,
     return;
 
   const std::string label = "the audio file '" + filename + "'";
+  if (!clip->InitializeDecoder(this, label, pos))
+    return;
+
   RunSync([&] {
     if (!clip->Prepare(this, AudioBus::kSE, label))
       return;
 
     ma_sound* sound = clip->sound();
-    ConfigurePlayback(sound, volume, pitch, pos);
+    ConfigurePlayback(sound, volume, pitch);
     ma_sound_set_fade_in_pcm_frames(sound, 0.0f, 1.0f, kSEAttackFrames);
     if (ma_sound_start(sound) != MA_SUCCESS)
       return;
