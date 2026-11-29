@@ -373,6 +373,8 @@ C = Space,Return,pad:a
 
 此外，`third_party/` 中还内嵌了 `ruby`（CRuby 4.0.0）、`miniaudio`、`imgui`、`dav1d`、`webm`、`libffi` 与 `webgpu-cpp`。Web 端使用 Emscripten 的 `emdawnwebgpu` 端口，而不是 wgpu-native。
 
+其中 `miniaudio` 包含 URGE 的本地修复；升级时需保留构建接入并重新检查源码补丁，详见 [miniaudio 说明](third_party/miniaudio/README.md)、[修改记录](third_party/miniaudio/LOCAL_CHANGES.md) 与 [补丁](third_party/miniaudio/patches/0001-urge-core.patch)。
+
 可选的 `admenri/` 目录不在开源仓库中：放入该目录后，构建会自动启用 `.acs` 加密容器与 `urge-acs-pack` 打包工具；没有它时引擎仍可读取普通文件和 RGSS 资源档案。
 
 ---

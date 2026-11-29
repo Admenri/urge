@@ -1,7 +1,6 @@
 # 第三方依赖的本地补丁
 
-`third_party/` 下的依赖以子模块形式引入，正常情况下**不修改**。下面每一项都是上游缺陷的
-临时修补：升级子模块时要么把同等改动带过去，要么先确认上游已经修好。
+`third_party/` 下的依赖以 Git 子模块或内嵌源码形式引入。下面记录本地补丁；升级依赖时应检查是否仍需保留，或确认上游已经修复。
 
 ## `SDL` —— 蓝牙 Xbox 手柄在 Windows 上不可见
 
@@ -221,3 +220,13 @@
   `rb_set_keys`。
 - 验证：`win64-vendored-ruby-debug --target ruby` 链接通过，Debug `ruby.exe`
   跑 `smoke_test.rb` 63 项全过。
+
+## `miniaudio` —— 本地核心修复与构建接入
+
+使用官方 `0.11.22` 的 split 源码，包含解码初始化失败时重复清理、资源管理器初始化失败时泄漏、损坏 FLAC 定位时无效压缩率的修复，以及历史的可选 Vorbis 声明入口。
+
+- [来源、修改说明和升级步骤](miniaudio/LOCAL_CHANGES.md)
+- [可重放核心源码补丁](miniaudio/patches/0001-urge-core.patch)
+- [URGE CMake 接入差异](miniaudio/patches/0002-urge-build-integration.patch)（基线为本仓库初始导入，不是官方根 CMake 文件）
+
+当前源码已应用补丁，正常构建不需要重复应用。

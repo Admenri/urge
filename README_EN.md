@@ -383,6 +383,8 @@ The following dependencies are Git submodules and must be fetched with the sourc
 
 `third_party/` also vendors `ruby` (CRuby 4.0.0), `miniaudio`, `imgui`, `dav1d`, `webm`, `libffi` and `webgpu-cpp`. The web build uses Emscripten's `emdawnwebgpu` port instead of wgpu-native.
 
+The vendored `miniaudio` contains URGE-specific fixes. Preserve its build integration and review/reapply the source patch when upgrading; see the [miniaudio README](third_party/miniaudio/README.md), [local changes](third_party/miniaudio/LOCAL_CHANGES.md) and [patch](third_party/miniaudio/patches/0001-urge-core.patch).
+
 The optional `admenri/` directory is not part of the open-source repository. When present, the build enables `.acs` encrypted containers and the `urge-acs-pack` packer; without it, ordinary files and original RGSS resource archives remain supported.
 
 ---

@@ -1,0 +1,96 @@
+URGE miniaudio core changes
+
+Baseline: official miniaudio 0.11.22, commit 350784a9467a79d0fa65802132668e5afbcf3777,
+extras/miniaudio_split/miniaudio.c (identical to URGE import 347a60e6).
+Includes the historical optional stb_vorbis declarations and the initialization
+cleanup / FLAC seek fixes. See ../LOCAL_CHANGES.md before updating.
+Apply from the URGE repository root, after replacing the core with pristine
+split sources: git apply third_party/miniaudio/patches/0001-urge-core.patch
+
+diff --git a/third_party/miniaudio/miniaudio.c b/third_party/miniaudio/miniaudio.c
+index f6b28450d7d587651304635b2dd9f673336e412c..4414b3c0eb58ceb7e2a9d913195041036b152d8d 100644
+--- a/third_party/miniaudio/miniaudio.c
++++ b/third_party/miniaudio/miniaudio.c
+@@ -52080,6 +52080,14 @@ static ma_result ma_decoder_init_mp3_from_memory__internal(const void* pData, si
+ }
+ #endif  /* ma_dr_mp3_h */
+ 
++/* Vorbis.  Only the declarations belong to this file: the implementation is
++   extras/stb_vorbis.c, compiled as a translation unit of its own. */
++#ifndef MA_NO_VORBIS
++#define STB_VORBIS_HEADER_ONLY
++#include "extras/stb_vorbis.c"
++#undef STB_VORBIS_HEADER_ONLY
++#endif
++
+ /* Vorbis */
+ #ifdef STB_VORBIS_INCLUDE_STB_VORBIS_H
+ #define MA_HAS_VORBIS
+@@ -53330,14 +53338,7 @@ MA_API ma_result ma_decoder_init_memory(const void* pData, size_t dataSize, cons
+         /* Initialization was successful. Finish up. */
+         result = ma_decoder__postinit(&config, pDecoder);
+         if (result != MA_SUCCESS) {
+-            /*
+-            The backend was initialized successfully, but for some reason post-initialization failed. This is most likely
+-            due to an out of memory error. We're going to abort with an error here and not try to recover.
+-            */
+-            if (pDecoder->pBackendVTable != NULL && pDecoder->pBackendVTable->onUninit != NULL) {
+-                pDecoder->pBackendVTable->onUninit(pDecoder->pBackendUserData, &pDecoder->pBackend, &pDecoder->allocationCallbacks);
+-            }
+-
++            /* ma_decoder__postinit() already uninitialized the decoder on failure. */
+             return result;
+         }
+     } else {
+@@ -53949,14 +53950,7 @@ MA_API ma_result ma_decoder_init_file(const char* pFilePath, const ma_decoder_co
+         /* Initialization was successful. Finish up. */
+         result = ma_decoder__postinit(&config, pDecoder);
+         if (result != MA_SUCCESS) {
+-            /*
+-            The backend was initialized successfully, but for some reason post-initialization failed. This is most likely
+-            due to an out of memory error. We're going to abort with an error here and not try to recover.
+-            */
+-            if (pDecoder->pBackendVTable != NULL && pDecoder->pBackendVTable->onUninit != NULL) {
+-                pDecoder->pBackendVTable->onUninit(pDecoder->pBackendUserData, &pDecoder->pBackend, &pDecoder->allocationCallbacks);
+-            }
+-
++            /* ma_decoder__postinit() already uninitialized the decoder on failure. */
+             return result;
+         }
+     } else {
+@@ -54099,14 +54093,7 @@ MA_API ma_result ma_decoder_init_file_w(const wchar_t* pFilePath, const ma_decod
+         /* Initialization was successful. Finish up. */
+         result = ma_decoder__postinit(&config, pDecoder);
+         if (result != MA_SUCCESS) {
+-            /*
+-            The backend was initialized successfully, but for some reason post-initialization failed. This is most likely
+-            due to an out of memory error. We're going to abort with an error here and not try to recover.
+-            */
+-            if (pDecoder->pBackendVTable != NULL && pDecoder->pBackendVTable->onUninit != NULL) {
+-                pDecoder->pBackendVTable->onUninit(pDecoder->pBackendUserData, &pDecoder->pBackend, &pDecoder->allocationCallbacks);
+-            }
+-
++            /* ma_decoder__postinit() already uninitialized the decoder on failure. */
+             return result;
+         }
+     } else {
+@@ -64459,6 +64446,9 @@ MA_API ma_result ma_engine_init(const ma_engine_config* pConfig, ma_engine* pEng
+ 
+             result = ma_resource_manager_init(&resourceManagerConfig, pEngine->pResourceManager);
+             if (result != MA_SUCCESS) {
++                /* Ownership is published only after successful initialization. */
++                ma_free(pEngine->pResourceManager, &pEngine->allocationCallbacks);
++                pEngine->pResourceManager = NULL;
+                 goto on_error_3;
+             }
+ 
+@@ -74914,6 +74904,9 @@ static ma_bool32 ma_dr_flac__seek_to_pcm_frame__binary_search_internal(ma_dr_fla
+                 } else {
+                     break;
+                 }
++            } else if (pcmRangeLo == 0 || lastSuccessfulSeekOffset <= pFlac->firstFLACFramePosInBytes) {
++                /* No compression ratio can be inferred from the first frame. Fall back to a linear seek. */
++                break;
+             } else {
+                 const float approxCompressionRatio = (ma_int64)(lastSuccessfulSeekOffset - pFlac->firstFLACFramePosInBytes) / ((ma_int64)(pcmRangeLo * pFlac->channels * pFlac->bitsPerSample)/8.0f);
+                 if (pcmRangeLo > pcmFrameIndex) {
