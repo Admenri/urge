@@ -495,7 +495,9 @@ struct AudioService::Kernel {
   ma_log log = {};
   bool log_ready = false;
   ma_engine engine = {};
+  bool engine_ready = false;
   ma_sound_group bus[kBusCount] = {};
+  size_t buses_ready = 0;
   SDL_AudioSpec engine_format = {};
   SDL_AudioDeviceID device = 0;
   SDL_AudioStream* stream = nullptr;
@@ -543,16 +545,18 @@ struct AudioService::Kernel {
 AudioService::~AudioService() {
   StopWorker();
 
+  // Stop the web pull callback before detaching any of its data sources.
+  CloseOutput();
+
   for (AudioClip* clip : clips_)
     clip->ShutdownFromService();
   clips_.clear();
 
-  CloseOutput();
+  for (size_t i = kernel_->buses_ready; i > 0; --i)
+    ma_sound_group_uninit(&kernel_->bus[i - 1]);
 
-  for (size_t i = 0; i < kBusCount; ++i)
-    ma_sound_group_uninit(&kernel_->bus[i]);
-
-  ma_engine_uninit(&kernel_->engine);
+  if (kernel_->engine_ready)
+    ma_engine_uninit(&kernel_->engine);
 
   if (kernel_->log_ready)
     ma_log_uninit(&kernel_->log);
@@ -588,12 +592,15 @@ AudioService* AudioService::Create(const std::string& output,
     return nullptr;
   }
 
+  kernel.engine_ready = true;
+
   for (size_t i = 0; i < kBusCount; ++i) {
     if (ma_sound_group_init(&kernel.engine, 0, nullptr, &kernel.bus[i]) !=
         MA_SUCCESS) {
       LOGGER_ERROR("the audio bus {} did not start", i);
       return nullptr;
     }
+    ++kernel.buses_ready;
   }
 
   kernel.engine_format = EngineFormat();
