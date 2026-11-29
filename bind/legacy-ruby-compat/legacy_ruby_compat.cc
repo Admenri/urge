@@ -32,10 +32,9 @@ namespace {
 
 bool g_class_recovery_enabled = false;
 
-// Ruby 1.8.1/1.9.2 entry points removed from current Ruby. Only missing names
-// are installed; existing public, protected, and private methods take
-// precedence. Sources and deliberately deferred behavior changes are listed in
-// README.md.
+// Missing-name helpers for Ruby 1.8.1/1.9.2 APIs removed from current Ruby.
+// Existing public, protected, and private methods take precedence here.
+// Explicit versioned behavior restorations are documented in README.md.
 bool HasMethod(VALUE owner, const char* name) {
   VALUE symbol = ID2SYM(rb_intern(name));
   return RTEST(rb_funcall(owner, rb_intern("method_defined?"), 1, symbol)) ||
@@ -70,6 +69,13 @@ VALUE ArrayIndices(int argc, VALUE* argv, VALUE self) {
 void ConstantIfMissing(const char* name, VALUE value) {
   if (!rb_const_defined(rb_cObject, rb_intern(name)))
     rb_define_global_const(name, value);
+}
+
+// Ruby 1.9.2 BasicObject#initialize accepts *args and ignores them. A bare
+// super in a user initializer can reach this method with forwarded arguments.
+// Ruby 1.8.1 uses arity 0, so this behavior belongs only to RGSS3.
+VALUE InitializeRuby19Object(int, VALUE*, VALUE) {
+  return Qnil;
 }
 
 // These removed security APIs exist only for script compatibility. Never
@@ -161,6 +167,8 @@ void InitLegacyRubyCompat(int rgss_version) {
   InitLegacyClasses(rgss_version < 3);
   g_class_recovery_enabled = true;
   if (rgss_version == 3) {
+    rb_define_private_method(rb_cBasicObject, "initialize",
+                             RUBY_METHOD_FUNC(InitializeRuby19Object), -1);
     // Dir.exist?/exists? were present in 1.9.2, but not in 1.8.1.
     AliasIfMissing(rb_singleton_class(rb_cDir), "exists?", "exist?");
     return;

@@ -27,6 +27,7 @@
 namespace binding {
 // The only startup entry for Ruby compatibility and script evaluation.
 // RGSS1/2/3: restore missing API names from the matching Ruby baseline.
+// RGSS3 also restores the root initializer's argument-ignoring behavior.
 // Integer-alias recovery: RGSS1/2/3; configuration-class recovery: RGSS1/2.
 void InitLegacyRubyCompat(int rgss_version);
 

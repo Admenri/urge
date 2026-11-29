@@ -2,7 +2,7 @@
 
 本目录集中保存旧 Ruby API 补齐、行为恢复和相关文档。初始化入口为 `InitLegacyRubyCompat(rgss_version)`，脚本求值入口为 C++ 的 `EvalRubyScript`；宿主只负责调用和捕获异常。没有全局 Ruby 求值辅助函数，也不在游戏目录装载额外补丁文件。测试在仓库外进行，本目录只保留运行时代码。
 
-本兼容层的目标仅为：使用 CRuby 4.0 运行 RGSS1/2/3 的旧脚本。不要求旧 RGSS 运行现代 Ruby 脚本。positional Hash / keyword 参数适配不在范围内。API 补齐和本文明确列出的固定值兼容在初始化时安装；类声明行为恢复仍遵循“先按 CRuby 4.0 执行，发生明确错误后再尝试有限 fallback”的约定。
+本兼容层的目标仅为：使用 CRuby 4.0 运行 RGSS1/2/3 的旧脚本。不要求旧 RGSS 运行现代 Ruby 脚本。positional Hash / keyword 参数适配不在范围内。API 补齐、本文明确列出的固定值兼容，以及 RGSS3 根初始化参数语义在初始化时安装；类声明行为恢复仍遵循“先按 CRuby 4.0 执行，发生明确错误后再尝试有限 fallback”的约定。
 
 - `legacy_ruby_compat.cc/.h`：版本开关、缺失 API 清单和求值分派。
 - `legacy_classes.cc/.h`：配置类继承冲突及整数别名声明的异常后恢复；Ruby 实现也嵌在此文件内。
@@ -23,14 +23,14 @@ RGSS1 与 RGSS2 对比 CRuby 4.0 的主要 **Ruby 语言差异是共用的**。�
 ## 兼容原则
 
 1. **API 缺失**：只补有明确旧版语义、可以独立恢复的名字。已有 public、protected、private 方法，以及常量和 autoload 声明都优先保留。
-2. **行为差异**：默认保持 CRuby 4.0。只有确实发生对应异常、能识别具体旧模式并安全恢复时才 fallback；不符合条件或恢复后仍失败，正常上报错误。
+2. **行为差异**：默认保持 CRuby 4.0。类声明兼容只有确实发生对应异常、能识别具体旧模式并安全恢复时才 fallback；不符合条件或恢复后仍失败，正常上报错误。本文明确列出的 RGSS3 根初始化规则在启动时按版本恢复，不重试游戏脚本。
 3. **没有异常的语义变化**：不能靠异常 fallback 自动发现；记录差异，不擅自选择旧行为。若以后引入按游戏或调用点显式启用的兼容模式，必须单独评审。
 4. 不通用 `rescue StandardError` 后重跑整个脚本、方法或游戏循环。错误之前可能已经修改全局状态、写文件或执行别名定义，重跑会重复副作用。
 5. 兼容规则、版本条件、恢复日志均留在本目录；不向各个绑定、游戏数据类或厂商 Ruby 源码散布补丁。继续报告真实 `RUBY_VERSION`。
 
 ## 本轮已补齐的 API
 
-按原始 Ruby 基线选择 API，不把 RGSS3 的兼容层整体关闭。方法和常量只在名称缺失时安装；`$SAFE` 采用下述固定值兼容策略。错误参数继续由原生方法检查，不吞异常；旧版的弃用警告不复刻。
+按原始 Ruby 基线选择 API，不把 RGSS3 的兼容层整体关闭。下表中的方法和常量只在名称缺失时安装；`$SAFE` 采用下述固定值兼容策略。错误参数继续由原生方法检查，不吞异常；旧版的弃用警告不复刻。
 
 | 旧 API | RGSS1/2（1.8.1） | RGSS3（1.9.2） | 实现语义与关键边界 |
 | --- | --- | --- | --- |
@@ -57,6 +57,18 @@ RGSS1 与 RGSS2 对比 CRuby 4.0 的主要 **Ruby 语言差异是共用的**。�
 ```
 
 `File.exist?` 本身仍存在，缺的是带 s 的旧拼写；`Array#collect`/`map` 本身也仍存在，不能当成缺失 API 重定义。`Dir.exists?` 不在 MRI 1.8.1 的 Dir API 中，但存在于 1.9.2，因此只为 RGSS3 添加。
+
+## RGSS3 根初始化参数
+
+RGSS3 的 Ruby 1.9.2 将私有 `BasicObject#initialize` 注册为可变参数方法，忽略全部参数并返回 `nil`。官方源码的 RDoc 也明确记录 `BasicObject.new(*args)` 的这一行为；当前 CRuby 4.0 将其注册为零参数。
+
+有效 RGSS3 模式在启动、加载游戏脚本之前恢复这一根方法，保持 private 可见性、可变参数和 `nil` 返回值。`Object` 及没有覆盖初始化方法的普通子类会继承该语义；子类中的裸 `super` 仍按 Ruby 规则转发实参，抵达根方法后被忽略。游戏自己定义的初始化方法、原生 `Bitmap` / `Sprite` / `Viewport` 等类型的参数检查与初始化逻辑继续由各自的方法处理。
+
+例如游戏类链 `Scene_ItemTarget < Scene_ItemBase < Scene_MenuBase < Scene_Base` 中，只有 `Scene_ItemTarget` 定义 `initialize(scene)` 并调用裸 `super`，便会把 `scene` 一直传到根方法。补齐根方法能恢复原始 Ruby 1.9.2 的行为，无需修改某个 `Scene_*` 类或捕获后重跑构造流程。
+
+RGSS1/2 的 Ruby 1.8.1 将 `Object#initialize` 注册为零参数，因此这项恢复仅在 RGSS3 启用；普通零参数方法收到多余参数、其他构造器参数错误和构造器内部异常均照常报告。
+
+依据：[RGSS 手册的 Object 初始化说明](https://www.rpg-maker.fr/dl/monos/aide/vx/source/rgss/sc_object.html)、[Ruby 1.9.2 官方 object.c](https://github.com/ruby/ruby/blob/v1_9_2_0/object.c) 的根方法说明及 `Init_Object()` 注册，与 [Ruby 1.8.1 object.c](https://github.com/ruby/ruby/blob/v1_8_1/object.c)、本仓库 `third_party/ruby/object.c` 对照。手册规定默认初始化不做额外动作；是否接受任意参数的版本边界以对应 Ruby 源码确认。
 
 ## taint / trust 与 `$SAFE`
 
