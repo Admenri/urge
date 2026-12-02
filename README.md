@@ -62,12 +62,15 @@
 ```
 urge/
 ├── app/              宿主程序（Windows / Web / Android）与入口
-├── core/             引擎核心：2D、3D、渲染、音频、输入、字体、网络、视频
+├── core/             引擎核心源码与 CMake 脚本
+├── doc/              引擎子系统文档
 ├── bind/             CRuby 绑定、自动生成器与 Win32API 桥接
 ├── android/          Android Gradle 工程
 ├── third_party/      第三方依赖（Git 子模块与内嵌源码）
 └── CMakeLists.txt
 ```
+
+3D 渲染图、Pass 约定及抗锯齿配置见 [Scene3D 管线说明](doc/Scene3D.md)。
 
 ---
 

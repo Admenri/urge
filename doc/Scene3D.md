@@ -1,6 +1,6 @@
 # Scene3D 管线审计与执行约定
 
-本目录的管线分层已具备 SRP 的基本形态：`World3D` 提供场景、相机和最终目标，
+[core/scene3d](../core/scene3d/) 的管线分层已具备 SRP 的基本形态：`World3D` 提供场景、相机和最终目标，
 `RenderQueue3D` 收集候选绘制项，`RenderGraph3D` 排序并执行 Pass，
 `RenderContext3D` 管理编码器和每个 Pass 的状态，`MaterialPass3D` 缓存 GPU 管线与绑定。
 `ForwardPipeline3D` 是预设图，包含阴影、不透明、透明背面和透明正面阶段。
@@ -72,6 +72,27 @@
 保留全部候选绘制项让多相机结果正确，但增加了 CPU 收集和 uniform 上传量。场景规模扩大时，
 可在图编译后按使用的相机/阴影视锥做候选联合裁剪，并缓存各视图的裁剪结果。
 
+## 3D 抗锯齿
+
+默认关闭。可为指定 `World3D` 挂上配置过的前向管线：
+
+```ruby
+pipeline = ForwardPipeline3D.new
+pipeline.antialiasing = ForwardPipeline3D::FXAA
+# 或 ForwardPipeline3D::MSAA4X / ForwardPipeline3D::OFF
+world.graph = pipeline
+```
+
+- `FXAA` 在场景的透明与不透明几何绘制完毕后，对颜色做一次全屏滤波。开销较低，但可能软化细节。
+- `MSAA4X` 对内置几何 Pass 使用共享的 4× 颜色和深度附件，最后把 resolve 后的颜色写入 `screen`。
+  它平滑几何边缘，但不会消除材质闪烁，且消耗更多显存和带宽。
+- `OFF` 保留几何直接写 `screen` 的路径，不分配抗锯齿中间目标。三档可在运行时切换。
+  效果都在 `World3D` 合成到 2D 之前完成，不影响 2D 精灵、文字和整帧缩放。
+- 抗锯齿由前向预设管理 `opaque`、`transparent_back` 和 `transparent` 的输出，适用于保留这些内置 Pass 的管线。
+  不要直接编辑 `__forward_` 开头的内部 Pass 和纹理。启用时相机深度留在场景附件里，`screen` 只接收最终颜色；
+  后续附加到 `screen` 的 Pass 不应依赖其中保留了几何深度。
+
 ## 构建
 
+如果只修改了 Scene3D 头文件而未重新配置，先运行 `cmake -P bind/gen_binding.cmake` 更新 Ruby 绑定。
 原生 Windows 构建：`cmake --build --preset win64-vendored-ruby --target Game --parallel 8`。

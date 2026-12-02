@@ -497,6 +497,19 @@ void RenderGraph3D::SetTextureScale(URGE_EXCEPT,
   targets_.clear();
 }
 
+void RenderGraph3D::SetOutputColorTexture(const std::string& name,
+                                           std::optional<int32_t> samples) {
+  targets_.erase(name);
+  if (!samples) {
+    textures_.erase(name);
+    return;
+  }
+  TextureDesc desc;
+  desc.samples = *samples;
+  desc.match_output_color = true;
+  textures_[name] = desc;
+}
+
 RefPtr<RenderTarget3D> RenderGraph3D::GetTexture(URGE_EXCEPT,
                                                  std::string name) {
   return Target(exception_state, name);
@@ -556,9 +569,22 @@ RefPtr<RenderTarget3D> RenderGraph3D::Target(URGE_EXCEPT,
   const int32_t height = std::max(
       1, static_cast<int32_t>(static_cast<float>(base.y) * desc->second.scale));
 
+  wgpu::TextureFormat format = desc->second.format;
+  if (desc->second.match_output_color) {
+    if (final_target_->ColorCount() != 1 || final_target_->SampleCount() != 1) {
+      exception_state.Throw(ExceptionState::kRGSSError,
+                            "render graph 3d: '{}' needs a single-sampled "
+                            "output with one color attachment.", name);
+      return nullptr;
+    }
+    format = final_target_->color_formats().front();
+  }
+
   auto it = targets_.find(name);
   if (it != targets_.end() && it->second->Width() == width &&
-      it->second->Height() == height)
+      it->second->Height() == height &&
+      (!desc->second.match_output_color ||
+       it->second->color_formats().front() == format))
     return it->second;
 
   RenderTargetDesc3D target_desc;
@@ -567,10 +593,10 @@ RefPtr<RenderTarget3D> RenderGraph3D::Target(URGE_EXCEPT,
   target_desc.samples = desc->second.samples;
   target_desc.storage = desc->second.storage;
 
-  if (IsDepthFormat(desc->second.format)) {
-    target_desc.depth = desc->second.format;
+  if (IsDepthFormat(format)) {
+    target_desc.depth = format;
   } else {
-    target_desc.colors.push_back(desc->second.format);
+    target_desc.colors.push_back(format);
     target_desc.depth = wgpu::TextureFormat::Depth32Float;
   }
 

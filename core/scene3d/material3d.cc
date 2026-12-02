@@ -504,7 +504,7 @@ wgpu::RenderPipeline MaterialPass3D::AcquirePipeline(
 
   wgpu::MultisampleState samples;
   samples.count = target.samples;
-  samples.alphaToCoverageEnabled = alpha_to_coverage_;
+  samples.alphaToCoverageEnabled = target.samples > 1 && alpha_to_coverage_;
 
   const wgpu::RenderPipeline pipeline =
       builder_->MakeState(primitive, depth, colors, samples);

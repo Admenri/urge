@@ -34,8 +34,16 @@ URGE_BINDING()
 class ForwardPipeline3D : public RenderGraph3D {
  public:
   URGE_BINDING()
+  enum class Antialiasing : uint32_t { Off = 0, FXAA = 1, MSAA4X = 2 };
+
+  URGE_BINDING()
   ForwardPipeline3D(URGE_EXCEPT);
   ~ForwardPipeline3D() override;
+
+  URGE_BINDING(Name : "antialiasing")
+  uint32_t GetAntialiasing() const { return static_cast<uint32_t>(aa_); }
+  URGE_BINDING(Name : "antialiasing=")
+  void SetAntialiasing(URGE_EXCEPT, uint32_t mode);
 
   URGE_BINDING()
   void SetCascades(int32_t count);
@@ -55,6 +63,8 @@ class ForwardPipeline3D : public RenderGraph3D {
   RefPtr<RenderGraphPass3D> opaque_pass_;
   RefPtr<RenderGraphPass3D> transparent_back_pass_;
   RefPtr<RenderGraphPass3D> transparent_pass_;
+  RefPtr<RenderGraphPass3D> aa_output_pass_;
+  Antialiasing aa_ = Antialiasing::Off;
   int32_t queue_split_ = 2500;
 };
 

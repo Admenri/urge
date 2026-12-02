@@ -28,7 +28,7 @@ namespace binding {
 
 // --- GENERATED BEGIN ---
 // -------------------------------------------------------------------------
-// ForwardPipeline3D  (core/scene3d/forward_pipeline3d.h:34-50)
+// ForwardPipeline3D  (core/scene3d/forward_pipeline3d.h:34-58)
 // -------------------------------------------------------------------------
 
 RB_DEF_TYPE_INHERIT(ForwardPipeline3D, RenderGraph3D);
@@ -51,6 +51,35 @@ RB_FUNC(ForwardPipeline3D_initialize) {
   if (result)
     result->Release();
   return object;
+}
+
+RB_FUNC(ForwardPipeline3D_GetAntialiasing) {
+  auto* self_obj = GetSelfData<urge::ForwardPipeline3D>(self);
+
+  CheckArgc(argc, 0);
+  uint32_t result = 0;
+
+  {
+    result = self_obj->GetAntialiasing();
+  }
+
+  return ULONG2NUM(result);
+}
+
+RB_FUNC(ForwardPipeline3D_SetAntialiasing) {
+  auto* self_obj = GetSelfData<urge::ForwardPipeline3D>(self);
+
+  urge::ExceptionState exception_state;
+  CheckArgc(argc, 1);
+  uint32_t mode;
+  ParseArgs(argc, argv, "u", &mode);
+
+  {
+    self_obj->SetAntialiasing(exception_state, mode);
+  }
+  RaiseException(exception_state);
+
+  return Qnil;
 }
 
 RB_FUNC(ForwardPipeline3D_SetCascades) {
@@ -145,12 +174,20 @@ void InitForwardPipeline3DBinding() {
   rb_define_alloc_func(klass, ClassAllocate<&kForwardPipeline3DDataType>);
 
   DefineMethod(klass, "initialize", ForwardPipeline3D_initialize);
+  DefineMethod(klass, "antialiasing", ForwardPipeline3D_GetAntialiasing);
+  DefineMethod(klass, "antialiasing=", ForwardPipeline3D_SetAntialiasing);
   DefineMethod(klass, "set_cascades", ForwardPipeline3D_SetCascades);
   DefineMethod(klass, "set_shadow_distance", ForwardPipeline3D_SetShadowDistance);
   DefineMethod(klass, "set_split_lambda", ForwardPipeline3D_SetSplitLambda);
   DefineMethod(klass, "set_cascade_fade", ForwardPipeline3D_SetCascadeFade);
   DefineMethod(klass, "set_shadow_enabled", ForwardPipeline3D_SetShadowEnabled);
   DefineMethod(klass, "set_queue_split", ForwardPipeline3D_SetQueueSplit);
+  rb_const_set(klass, rb_intern("OFF"),
+               WrapConstant(urge::ForwardPipeline3D::Antialiasing::Off));
+  rb_const_set(klass, rb_intern("FXAA"),
+               WrapConstant(urge::ForwardPipeline3D::Antialiasing::FXAA));
+  rb_const_set(klass, rb_intern("MSAA4X"),
+               WrapConstant(urge::ForwardPipeline3D::Antialiasing::MSAA4X));
   InitForwardPipeline3DBindingAppend(klass);
 }
 // --- GENERATED END ---
