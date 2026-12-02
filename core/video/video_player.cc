@@ -151,7 +151,7 @@ bool VideoPlayer::Open(URGE_EXCEPT, const std::string& filename) {
     std::lock_guard<std::mutex> lock(mutex_);
     packets_.clear();
     frames_.clear();
-    current_ = VideoFrame();
+    current_.Reset();
     converted_.clear();
     converted_width_ = 0;
     converted_height_ = 0;
@@ -188,8 +188,10 @@ void VideoPlayer::Close() {
   demuxer_.Close();
 
   std::lock_guard<std::mutex> lock(mutex_);
+  packets_.clear();
   ReleaseQueues();
-  audio_.clear();
+  std::vector<uint8_t>().swap(converted_);
+  std::vector<uint8_t>().swap(audio_);
   info_ = VideoTrackInfo();
 }
 
@@ -208,7 +210,7 @@ void VideoPlayer::Play() {
 
   resumed_at_ = std::chrono::steady_clock::now();
   playing_ = true;
-  if (!current_.valid)
+  if (!current_.valid())
     waiting_ = true;
   wake_.notify_all();
 }
@@ -421,9 +423,9 @@ void VideoPlayer::DecodeLoop() {
 
     std::lock_guard<std::mutex> lock(mutex_);
     for (VideoFrame& frame : decoded) {
-      if (discard_before != INT64_MIN && frame.timestamp != INT64_MIN &&
-          frame.timestamp < discard_before) {
-        ReleaseFrame(&frame);
+      if (discard_before != INT64_MIN && frame.timestamp() != INT64_MIN &&
+          frame.timestamp() < discard_before) {
+        frame.Reset();
         continue;
       }
       discard_before = INT64_MIN;
@@ -446,10 +448,9 @@ void VideoPlayer::Advance(std::chrono::steady_clock::time_point now) {
     if (frames_.empty())
       return;
 
-    ReleaseFrame(&current_);
     current_ = std::move(frames_.front());
     frames_.pop_front();
-    paused_at_ = current_.valid ? current_.pts() : paused_at_;
+    paused_at_ = current_.valid() ? current_.pts() : paused_at_;
     resumed_at_ = now;
     waiting_ = false;
     converted_valid_ = false;
@@ -461,7 +462,6 @@ void VideoPlayer::Advance(std::chrono::steady_clock::time_point now) {
   if (frames_.empty() || frames_.front().pts() > position)
     return;
 
-  ReleaseFrame(&current_);
   do {
     current_ = std::move(frames_.front());
     frames_.pop_front();
@@ -473,13 +473,13 @@ void VideoPlayer::Advance(std::chrono::steady_clock::time_point now) {
 
 void VideoPlayer::ConvertCurrent() {
   converted_valid_ = false;
-  if (!current_.valid) {
+  if (!current_.valid()) {
     converted_width_ = 0;
     converted_height_ = 0;
     return;
   }
 
-  const Dav1dPicture& picture = current_.picture;
+  const Dav1dPicture& picture = current_.picture();
   const ColorCoefficients coefficients = ResolveCoefficients(picture);
   const int32_t shift = picture.p.bpc > 8 ? picture.p.bpc - 8 : 0;
   if (picture.p.bpc > 8)
@@ -492,20 +492,12 @@ void VideoPlayer::ConvertCurrent() {
   converted_valid_ = true;
 }
 
-void VideoPlayer::ReleaseFrame(VideoFrame* frame) {
-  if (frame->valid)
-    dav1d_picture_unref(&frame->picture);
-  *frame = VideoFrame();
-}
-
 void VideoPlayer::DropFrames() {
-  for (VideoFrame& frame : frames_)
-    ReleaseFrame(&frame);
   frames_.clear();
 }
 
 void VideoPlayer::ClearPicture() {
-  ReleaseFrame(&current_);
+  current_.Reset();
 
   converted_.clear();
   converted_width_ = 0;

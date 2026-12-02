@@ -36,6 +36,7 @@ namespace binding {
 RB_DEF_TYPE_INHERIT(GPURenderPassDescriptor, GPUObject);
 
 RB_FUNC(GPURenderPassDescriptor_initialize) {
+  CheckInitializer(self, kGPURenderPassDescriptorDataType);
 
   urge::GPURenderPassDescriptor* result = nullptr;
 
@@ -46,10 +47,7 @@ RB_FUNC(GPURenderPassDescriptor_initialize) {
       result->AddRef();
   }
 
-  VALUE object = SetupSelfData(self, result);
-  if (result)
-    result->Release();
-  return object;
+  return AttachOwnedObject(self, result, kGPURenderPassDescriptorDataType);
 }
 
 RB_FUNC(GPURenderPassDescriptor_GetLabel) {
@@ -62,25 +60,20 @@ RB_FUNC(GPURenderPassDescriptor_GetLabel) {
     result = new std::string(self_obj->GetLabel());
   }
 
-  VALUE value = rb_enc_str_new(
-      result->data(), static_cast<long>(result->size()),
-      rb_utf8_encoding());
-  delete result;
-  return value;
+  return WrapOwnedString(result, false);
 }
 
 RB_FUNC(GPURenderPassDescriptor_SetLabel) {
-  auto* self_obj = GetSelfData<urge::GPURenderPassDescriptor>(self);
+  (void)GetSelfData<urge::GPURenderPassDescriptor>(self);
 
   CheckArgc(argc, 1);
   VALUE value_val;
-  const char* value_data;
-  size_t value_size;
   ParseArgs(argc, argv, "o", &value_val);
-  CheckString(value_val, &value_data, &value_size);
+  value_val = rb_obj_as_string(value_val);
+  auto* self_obj = GetSelfData<urge::GPURenderPassDescriptor>(self);
 
   {
-    self_obj->SetLabel(std::string(value_data, value_size));
+    self_obj->SetLabel(CopyRubyString(value_val));
   }
 
   return Qnil;
@@ -189,7 +182,7 @@ RB_FUNC(GPURenderPassDescriptor_SetColorResolve) {
 }
 
 RB_FUNC(GPURenderPassDescriptor_SetDepthStencilAttachment) {
-  auto* self_obj = GetSelfData<urge::GPURenderPassDescriptor>(self);
+  (void)GetSelfData<urge::GPURenderPassDescriptor>(self);
 
   if (argc == 3) {
     // set_depth_stencil_attachment(view, depth_load_op, depth_store_op)
@@ -198,6 +191,7 @@ RB_FUNC(GPURenderPassDescriptor_SetDepthStencilAttachment) {
     uint32_t depth_load_op, depth_store_op;
     ParseArgs(argc, argv, "ouu", &view_val, &depth_load_op, &depth_store_op);
     view = CheckMaybeObject<urge::GPUTextureView>(view_val, kGPUTextureViewDataType);
+    auto* self_obj = GetSelfData<urge::GPURenderPassDescriptor>(self);
 
     {
       self_obj->SetDepthStencilAttachment(view, depth_load_op, depth_store_op);
@@ -213,6 +207,7 @@ RB_FUNC(GPURenderPassDescriptor_SetDepthStencilAttachment) {
     ParseArgs(argc, argv, "ouuf", &view_val, &depth_load_op, &depth_store_op,
         &depth_clear_value);
     view = CheckMaybeObject<urge::GPUTextureView>(view_val, kGPUTextureViewDataType);
+    auto* self_obj = GetSelfData<urge::GPURenderPassDescriptor>(self);
 
     {
       self_obj->SetDepthStencilAttachment(view, depth_load_op, depth_store_op,
@@ -229,6 +224,7 @@ RB_FUNC(GPURenderPassDescriptor_SetDepthStencilAttachment) {
     ParseArgs(argc, argv, "ouufu", &view_val, &depth_load_op, &depth_store_op,
         &depth_clear_value, &stencil_load_op);
     view = CheckMaybeObject<urge::GPUTextureView>(view_val, kGPUTextureViewDataType);
+    auto* self_obj = GetSelfData<urge::GPURenderPassDescriptor>(self);
 
     {
       self_obj->SetDepthStencilAttachment(view, depth_load_op, depth_store_op,
@@ -245,6 +241,7 @@ RB_FUNC(GPURenderPassDescriptor_SetDepthStencilAttachment) {
     ParseArgs(argc, argv, "ouufuu", &view_val, &depth_load_op, &depth_store_op,
         &depth_clear_value, &stencil_load_op, &stencil_store_op);
     view = CheckMaybeObject<urge::GPUTextureView>(view_val, kGPUTextureViewDataType);
+    auto* self_obj = GetSelfData<urge::GPURenderPassDescriptor>(self);
 
     {
       self_obj->SetDepthStencilAttachment(view, depth_load_op, depth_store_op,
@@ -263,6 +260,7 @@ RB_FUNC(GPURenderPassDescriptor_SetDepthStencilAttachment) {
         &depth_clear_value, &stencil_load_op, &stencil_store_op,
         &stencil_clear_value);
     view = CheckMaybeObject<urge::GPUTextureView>(view_val, kGPUTextureViewDataType);
+    auto* self_obj = GetSelfData<urge::GPURenderPassDescriptor>(self);
 
     {
       self_obj->SetDepthStencilAttachment(view, depth_load_op, depth_store_op,
@@ -282,6 +280,7 @@ RB_FUNC(GPURenderPassDescriptor_SetDepthStencilAttachment) {
         &depth_store_op, &depth_clear_value, &stencil_load_op,
         &stencil_store_op, &stencil_clear_value, &depth_read_only);
     view = CheckMaybeObject<urge::GPUTextureView>(view_val, kGPUTextureViewDataType);
+    auto* self_obj = GetSelfData<urge::GPURenderPassDescriptor>(self);
 
     {
       self_obj->SetDepthStencilAttachment(view, depth_load_op, depth_store_op,
@@ -302,6 +301,7 @@ RB_FUNC(GPURenderPassDescriptor_SetDepthStencilAttachment) {
         &stencil_store_op, &stencil_clear_value, &depth_read_only,
         &stencil_read_only);
     view = CheckMaybeObject<urge::GPUTextureView>(view_val, kGPUTextureViewDataType);
+    auto* self_obj = GetSelfData<urge::GPURenderPassDescriptor>(self);
 
     {
       self_obj->SetDepthStencilAttachment(view, depth_load_op, depth_store_op,

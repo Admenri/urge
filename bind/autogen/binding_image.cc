@@ -31,36 +31,32 @@ namespace binding {
 
 // --- GENERATED BEGIN ---
 // -------------------------------------------------------------------------
-// Image  (core/canvas/image.h:35-113)
+// Image  (core/canvas/image.h:36-114)
 // -------------------------------------------------------------------------
 
 RB_DEF_TYPE_INHERIT(Image, Disposable);
 
 RB_FUNC(Image_initialize) {
+  CheckInitializer(self, kImageDataType);
   if (argc == 1) {
     // initialize(filename)
     urge::ExceptionState exception_state;
     VALUE filename_val;
-    const char* filename_data;
-    size_t filename_size;
     ParseArgs(argc, argv, "o", &filename_val);
-    CheckString(filename_val, &filename_data, &filename_size);
+    filename_val = rb_obj_as_string(filename_val);
 
     urge::Image* result = nullptr;
 
     {
       urge::RefPtr<urge::Image> value = urge::MakeRefCounted<urge::Image>(
-          exception_state, std::string(filename_data, filename_size));
+          exception_state, CopyRubyString(filename_val));
       result = exception_state.HadException() ? nullptr : value.get();
       if (result)
         result->AddRef();
     }
     RaiseException(exception_state);
 
-    VALUE object = SetupSelfData(self, result);
-    if (result)
-      result->Release();
-    return object;
+    return AttachOwnedObject(self, result, kImageDataType);
   } else if (argc == 2) {
     // initialize(width, height)
     int width, height;
@@ -76,16 +72,14 @@ RB_FUNC(Image_initialize) {
         result->AddRef();
     }
 
-    VALUE object = SetupSelfData(self, result);
-    if (result)
-      result->Release();
-    return object;
+    return AttachOwnedObject(self, result, kImageDataType);
   } else {
     ArgcError(argc);
   }
 }
 
 RB_FUNC(Image_initialize_copy) {
+  CheckInitializer(self, kImageDataType);
   VALUE other_val = Qnil;
   CheckArgc(argc, 1);
   ParseArgs(argc, argv, "o", &other_val);
@@ -101,10 +95,7 @@ RB_FUNC(Image_initialize_copy) {
       result->AddRef();
   }
 
-  VALUE object = SetupSelfData(self, result);
-  if (result)
-    result->Release();
-  return object;
+  return AttachOwnedObject(self, result, kImageDataType);
 }
 
 RB_FUNC(Image_Width) {
@@ -149,12 +140,11 @@ RB_FUNC(Image_GetPixel) {
     if (result)
       result->AddRef();
   }
+  if (exception_state.HadException() && result)
+    result->Release();
   RaiseException(exception_state);
 
-  VALUE value = WrapObject(result, kColorDataType);
-  if (result)
-    result->Release();
-  return value;
+  return WrapOwnedObject(result, kColorDataType);
 }
 
 RB_FUNC(Image_SetPixel) {
@@ -306,7 +296,7 @@ RB_FUNC(Image_StretchBlt) {
 }
 
 RB_FUNC(Image_GradientFillRect) {
-  auto* self_obj = GetSelfData<urge::Image>(self);
+  (void)GetSelfData<urge::Image>(self);
 
   if (argc == 3) {
     // gradient_fill_rect(rect, color1, color2)
@@ -319,6 +309,7 @@ RB_FUNC(Image_GradientFillRect) {
     rect = CheckObject<urge::Rect>(rect_val, kRectDataType);
     color1 = CheckObject<urge::Color>(color1_val, kColorDataType);
     color2 = CheckObject<urge::Color>(color2_val, kColorDataType);
+    auto* self_obj = GetSelfData<urge::Image>(self);
 
     {
       self_obj->GradientFillRect(exception_state, rect, color1, color2);
@@ -339,6 +330,7 @@ RB_FUNC(Image_GradientFillRect) {
     rect = CheckObject<urge::Rect>(rect_val, kRectDataType);
     color1 = CheckObject<urge::Color>(color1_val, kColorDataType);
     color2 = CheckObject<urge::Color>(color2_val, kColorDataType);
+    auto* self_obj = GetSelfData<urge::Image>(self);
 
     {
       self_obj->GradientFillRect(exception_state, rect, color1, color2,
@@ -358,6 +350,7 @@ RB_FUNC(Image_GradientFillRect) {
         &color2_val);
     color1 = CheckObject<urge::Color>(color1_val, kColorDataType);
     color2 = CheckObject<urge::Color>(color2_val, kColorDataType);
+    auto* self_obj = GetSelfData<urge::Image>(self);
 
     {
       self_obj->GradientFillRect(exception_state, x, y, width, height, color1,
@@ -378,6 +371,7 @@ RB_FUNC(Image_GradientFillRect) {
         &color2_val, &vertical);
     color1 = CheckObject<urge::Color>(color1_val, kColorDataType);
     color2 = CheckObject<urge::Color>(color2_val, kColorDataType);
+    auto* self_obj = GetSelfData<urge::Image>(self);
 
     {
       self_obj->GradientFillRect(exception_state, x, y, width, height, color1,
@@ -450,33 +444,25 @@ RB_FUNC(Image_ToDump) {
   {
     result = new std::string(self_obj->ToDump(exception_state));
   }
-  if (exception_state.HadException()) {
+  if (exception_state.HadException())
     delete result;
-    result = nullptr;
-  }
   RaiseException(exception_state);
 
-  VALUE value = rb_enc_str_new(
-      result->data(), static_cast<long>(result->size()),
-      rb_utf8_encoding());
-  delete result;
-  return value;
+  return WrapOwnedString(result, false);
 }
 
 RB_FUNC(Image_SaveFile) {
-  auto* self_obj = GetSelfData<urge::Image>(self);
+  (void)GetSelfData<urge::Image>(self);
 
   urge::ExceptionState exception_state;
   CheckArgc(argc, 1);
   VALUE filename_val;
-  const char* filename_data;
-  size_t filename_size;
   ParseArgs(argc, argv, "o", &filename_val);
-  CheckString(filename_val, &filename_data, &filename_size);
+  filename_val = rb_obj_as_string(filename_val);
+  auto* self_obj = GetSelfData<urge::Image>(self);
 
   {
-    self_obj->SaveFile(exception_state,
-        std::string(filename_data, filename_size));
+    self_obj->SaveFile(exception_state, CopyRubyString(filename_val));
   }
   RaiseException(exception_state);
 
@@ -487,26 +473,23 @@ RB_FUNC(Image_FromDump) {
   urge::ExceptionState exception_state;
   CheckArgc(argc, 1);
   VALUE data_val;
-  const char* data_data;
-  size_t data_size;
   ParseArgs(argc, argv, "o", &data_val);
-  CheckString(data_val, &data_data, &data_size);
+  data_val = rb_obj_as_string(data_val);
 
   urge::Image* result = nullptr;
 
   {
     urge::RefPtr<urge::Image> value = urge::Image::FromDump(exception_state,
-        std::string(data_data, data_size));
+        CopyRubyString(data_val));
     result = value.get();
     if (result)
       result->AddRef();
   }
+  if (exception_state.HadException() && result)
+    result->Release();
   RaiseException(exception_state);
 
-  VALUE value = WrapObject(result, kImageDataType);
-  if (result)
-    result->Release();
-  return value;
+  return WrapOwnedObject(result, kImageDataType);
 }
 
 void InitImageBindingAppend(VALUE klass);

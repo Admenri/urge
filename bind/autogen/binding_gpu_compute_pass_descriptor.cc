@@ -34,6 +34,7 @@ namespace binding {
 RB_DEF_TYPE_INHERIT(GPUComputePassDescriptor, GPUObject);
 
 RB_FUNC(GPUComputePassDescriptor_initialize) {
+  CheckInitializer(self, kGPUComputePassDescriptorDataType);
 
   urge::GPUComputePassDescriptor* result = nullptr;
 
@@ -44,10 +45,7 @@ RB_FUNC(GPUComputePassDescriptor_initialize) {
       result->AddRef();
   }
 
-  VALUE object = SetupSelfData(self, result);
-  if (result)
-    result->Release();
-  return object;
+  return AttachOwnedObject(self, result, kGPUComputePassDescriptorDataType);
 }
 
 RB_FUNC(GPUComputePassDescriptor_GetLabel) {
@@ -60,25 +58,20 @@ RB_FUNC(GPUComputePassDescriptor_GetLabel) {
     result = new std::string(self_obj->GetLabel());
   }
 
-  VALUE value = rb_enc_str_new(
-      result->data(), static_cast<long>(result->size()),
-      rb_utf8_encoding());
-  delete result;
-  return value;
+  return WrapOwnedString(result, false);
 }
 
 RB_FUNC(GPUComputePassDescriptor_SetLabel) {
-  auto* self_obj = GetSelfData<urge::GPUComputePassDescriptor>(self);
+  (void)GetSelfData<urge::GPUComputePassDescriptor>(self);
 
   CheckArgc(argc, 1);
   VALUE value_val;
-  const char* value_data;
-  size_t value_size;
   ParseArgs(argc, argv, "o", &value_val);
-  CheckString(value_val, &value_data, &value_size);
+  value_val = rb_obj_as_string(value_val);
+  auto* self_obj = GetSelfData<urge::GPUComputePassDescriptor>(self);
 
   {
-    self_obj->SetLabel(std::string(value_data, value_size));
+    self_obj->SetLabel(CopyRubyString(value_val));
   }
 
   return Qnil;

@@ -41,6 +41,7 @@
 #include <algorithm>
 #include <cmath>
 #include <iterator>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -72,13 +73,34 @@ static VALUE RGSSLoadData(urge::ExceptionState& exception_state,
   size_t data_size = 0;
   auto data_ptr = SDL_LoadFile_IO(stream, &data_size, true);
 
+  if (!data_ptr) {
+    exception_state.Throw(urge::ExceptionState::kIOError,
+                          "could not read {}: {}", filename, SDL_GetError());
+    return Qnil;
+  }
+
+  struct FileBuffer {
+    void* data;
+    size_t size;
+  } buffer{data_ptr, data_size};
+  const VALUE raw = reinterpret_cast<VALUE>(&buffer);
+  VALUE data = rb_ensure(
+      [](VALUE raw) -> VALUE {
+        const auto& buffer = *reinterpret_cast<FileBuffer*>(raw);
+        if (buffer.size > static_cast<size_t>(std::numeric_limits<long>::max()))
+          rb_raise(rb_eRangeError, "save data is too large");
+        return rb_str_new(static_cast<const char*>(buffer.data),
+                          static_cast<long>(buffer.size));
+      },
+      raw,
+      [](VALUE raw) -> VALUE {
+        SDL_free(reinterpret_cast<FileBuffer*>(raw)->data);
+        return Qnil;
+      },
+      raw);
+
   VALUE marshal_klass = rb_const_get(rb_cObject, rb_intern("Marshal"));
-  VALUE data = rb_str_new(reinterpret_cast<char*>(data_ptr), data_size);
-  VALUE result = rb_funcall(marshal_klass, rb_intern("load"), 1, data);
-
-  SDL_free(data_ptr);
-
-  return result;
+  return rb_funcall(marshal_klass, rb_intern("load"), 1, data);
 }
 
 RB_FUNC(marshal_load_utf8) {
@@ -129,22 +151,26 @@ RB_FUNC(rgss_stop) {
 }
 
 RB_FUNC(load_data) {
-  const char* filename = nullptr;
-  ParseArgs(argc, argv, "z", &filename);
+  VALUE path = Qnil;
+  ParseArgs(argc, argv, "o", &path);
+  const char* filename = StringValueCStr(path);
 
   urge::ExceptionState exception_state;
   VALUE result = RGSSLoadData(exception_state, filename);
   RaiseException(exception_state);
-
+  RB_GC_GUARD(path);
   return result;
 }
 
 RB_FUNC(save_data) {
-  VALUE data = Qnil;
-  const char* filename = nullptr;
-  ParseArgs(argc, argv, "oz", &data, &filename);
-
+  VALUE data = Qnil, path = Qnil;
+  ParseArgs(argc, argv, "oo", &data, &path);
+  StringValueCStr(path);
+  // Marshal can call the script. Keep the validated path independent of
+  // changes to the caller's string and borrow its bytes after the callback.
+  path = rb_str_dup(path);
   VALUE dumped = rb_marshal_dump(data, Qnil);
+  const char* filename = RSTRING_PTR(path);
   const char* bytes = RSTRING_PTR(dumped);
   long length = RSTRING_LEN(dumped);
 
@@ -155,19 +181,21 @@ RB_FUNC(save_data) {
       SDL_SaveFile_IO(stream, bytes, length, true);
     RaiseException(exception_state);
   }
+  RB_GC_GUARD(path);
+  RB_GC_GUARD(dumped);
 
   return Qnil;
 }
 
 std::string RubyExceptionMessage(VALUE exception) {
   VALUE message = rb_obj_as_string(exception);
+  VALUE backtrace = rb_funcall(exception, rb_intern("backtrace"), 0);
+  VALUE joined = NIL_P(backtrace) ? Qnil :
+      rb_funcall(backtrace, rb_intern("join"), 1, rb_str_new_cstr("\n"));
   std::string result = rb_class2name(CLASS_OF(exception));
   result += ": ";
   result.append(RSTRING_PTR(message), RSTRING_LEN(message));
-  VALUE backtrace = rb_funcall(exception, rb_intern("backtrace"), 0);
-  if (!NIL_P(backtrace)) {
-    VALUE joined =
-        rb_funcall(backtrace, rb_intern("join"), 1, rb_str_new2("\n"));
+  if (!NIL_P(joined)) {
     result += "\n";
     result.append(RSTRING_PTR(joined), RSTRING_LEN(joined));
   }
@@ -275,25 +303,6 @@ void RunScripts() {
 
 }
 
-#if defined(OS_EMSCRIPTEN)
-namespace {
-
-constexpr int kCollectInterval = 60;
-
-void CollectGarbage() {
-  static int frames = 0;
-  if (++frames < kCollectInterval)
-    return;
-  frames = 0;
-
-  rb_gc_enable();
-  rb_gc_start();
-  rb_gc_disable();
-}
-
-}
-#endif
-
 void BindingMain::InitializeInterpreter(urge::ExceptionState& exception_state) {
   auto& config = urge::Config::Get();
 
@@ -315,16 +324,15 @@ void BindingMain::InitializeInterpreter(urge::ExceptionState& exception_state) {
   rb_provide("zlib.so");
   LOGGER_INFO("[Ruby] VM ready");
 
-#if defined(OS_EMSCRIPTEN)
-  rb_gc_disable();
-  urge::Graphics::Get().SetFrameCallback(&CollectGarbage);
-#endif
+  SyncNativeMemoryUsage();
+  urge::Graphics::Get().SetFrameCallback(&SyncNativeMemoryUsage);
 
   rb_enc_set_default_internal(rb_enc_from_encoding(rb_utf8_encoding()));
   rb_enc_set_default_external(rb_enc_from_encoding(rb_utf8_encoding()));
 
   SetupRuntimeSwitches(config);
 
+  RegisterRGSSExceptionRoots();
   g_reset_exception = rb_define_class("RGSSReset", rb_eStandardError);
   g_rgss_exception = rb_define_class("RGSSError", rb_eStandardError);
 
@@ -475,8 +483,10 @@ BindingMain::Tick BindingMain::Run() {
 }
 
 BindingMain::~BindingMain() {
-  if (auto* graphics = urge::Graphics::TryGet())
+  if (auto* graphics = urge::Graphics::TryGet()) {
+    graphics->SetFrameCallback(nullptr);
     graphics->SetPresentCallback(nullptr);
+  }
 
   if (g_loop.cleaned_up)
     return;
@@ -506,8 +516,10 @@ BindingMain::BindingMain(urge::ExceptionState& exception_state) {
 }
 
 BindingMain::~BindingMain() {
-  if (auto* graphics = urge::Graphics::TryGet())
+  if (auto* graphics = urge::Graphics::TryGet()) {
+    graphics->SetFrameCallback(nullptr);
     graphics->SetPresentCallback(nullptr);
+  }
 
   if (!script_loop::Started())
     return;
@@ -542,9 +554,15 @@ BindingMain::Tick BindingMain::IterateMainLoop() {
   // An unfocused window with background running off leaves the script
   // suspended: the last presented frame stays on screen and the audio device
   // is paused, while SDL keeps delivering the events that bring the focus
-  // back.
-  if (urge::Graphics::Get().UpdateBackgroundState())
-    return Tick::kContinue;
+  // back. Drain the host's queue while the script is paused and let a quit
+  // resume the script so its ensure blocks can run.
+  auto& graphics = urge::Graphics::Get();
+  if (graphics.UpdateBackgroundState()) {
+    if (!graphics.ProcessBackgroundEvents())
+      return Tick::kContinue;
+    script_loop::Resume();
+    return g_loop.finished ? OutcomeOfFinishedLoop() : Tick::kContinue;
+  }
 
   const uint64_t now = SDL_GetPerformanceCounter();
   const double freq = static_cast<double>(SDL_GetPerformanceFrequency());

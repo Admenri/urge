@@ -30,6 +30,7 @@ namespace binding {
 RB_DEF_TYPE(Font);
 
 RB_FUNC(Font_initialize) {
+  CheckInitializer(self, kFontDataType);
   if (argc == 0) {
     // initialize()
 
@@ -42,10 +43,7 @@ RB_FUNC(Font_initialize) {
         result->AddRef();
     }
 
-    VALUE object = SetupSelfData(self, result);
-    if (result)
-      result->Release();
-    return object;
+    return AttachOwnedObject(self, result, kFontDataType);
   } else if (argc == 1) {
     // initialize(names)
     VALUE names_val;
@@ -62,10 +60,7 @@ RB_FUNC(Font_initialize) {
         result->AddRef();
     }
 
-    VALUE object = SetupSelfData(self, result);
-    if (result)
-      result->Release();
-    return object;
+    return AttachOwnedObject(self, result, kFontDataType);
   } else if (argc == 2) {
     // initialize(names, size)
     VALUE names_val;
@@ -83,16 +78,14 @@ RB_FUNC(Font_initialize) {
         result->AddRef();
     }
 
-    VALUE object = SetupSelfData(self, result);
-    if (result)
-      result->Release();
-    return object;
+    return AttachOwnedObject(self, result, kFontDataType);
   } else {
     ArgcError(argc);
   }
 }
 
 RB_FUNC(Font_initialize_copy) {
+  CheckInitializer(self, kFontDataType);
   VALUE other_val = Qnil;
   CheckArgc(argc, 1);
   ParseArgs(argc, argv, "o", &other_val);
@@ -108,24 +101,19 @@ RB_FUNC(Font_initialize_copy) {
       result->AddRef();
   }
 
-  VALUE object = SetupSelfData(self, result);
-  if (result)
-    result->Release();
-  return object;
+  return AttachOwnedObject(self, result, kFontDataType);
 }
 
 RB_FUNC(Font_Existed) {
   CheckArgc(argc, 1);
   VALUE name_val;
-  const char* name_data;
-  size_t name_size;
   ParseArgs(argc, argv, "o", &name_val);
-  CheckString(name_val, &name_data, &name_size);
+  name_val = rb_obj_as_string(name_val);
 
   bool result = false;
 
   {
-    result = urge::Font::Existed(std::string(name_data, name_size));
+    result = urge::Font::Existed(CopyRubyString(name_val));
   }
 
   return result ? Qtrue : Qfalse;

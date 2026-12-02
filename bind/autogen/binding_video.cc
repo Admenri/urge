@@ -27,30 +27,37 @@
 namespace binding {
 
 // --- HANDWRITTEN BEGIN ---
-// `PlayerInfo()` answers a `std::string` map, so the whole thing is built into
-// the Ruby hash inside phase 2 -- the hash is a VALUE, so nothing owning has to
-// cross the boundary.
 RB_FUNC(Video_PlayerInfo) {
   auto* self_obj = GetSelfData<urge::Video>(self);
   CheckArgc(argc, 0);
 
-  VALUE result = Qnil;
-
-  {
-    result = rb_hash_new();
-    for (const auto& entry : self_obj->PlayerInfo()) {
-      VALUE key = rb_enc_str_new(entry.first.data(),
-                                 static_cast<long>(entry.first.size()),
-                                 rb_utf8_encoding());
-      VALUE value = rb_enc_str_new(entry.second.data(),
-                                   static_cast<long>(entry.second.size()),
-                                   rb_utf8_encoding());
-      rb_hash_aset(result, key, value);
-    }
-  }
-
-  return result;
+  // Ruby string/hash allocation can exit nonlocally. Ensure the native map
+  // is released on both the normal and exceptional paths.
+  using Info = std::map<std::string, std::string>;
+  auto* info = new Info(self_obj->PlayerInfo());
+  const VALUE raw = reinterpret_cast<VALUE>(info);
+  return rb_ensure(
+      [](VALUE raw) -> VALUE {
+        VALUE hash = rb_hash_new();
+        for (const auto& entry : *reinterpret_cast<const Info*>(raw)) {
+          VALUE key = rb_enc_str_new(entry.first.data(),
+                                     static_cast<long>(entry.first.size()),
+                                     rb_utf8_encoding());
+          VALUE value = rb_enc_str_new(entry.second.data(),
+                                       static_cast<long>(entry.second.size()),
+                                       rb_utf8_encoding());
+          rb_hash_aset(hash, key, value);
+        }
+        return hash;
+      },
+      raw,
+      [](VALUE raw) -> VALUE {
+        delete reinterpret_cast<Info*>(raw);
+        return Qnil;
+      },
+      raw);
 }
+
 void DefineVideoPlayerInfo(VALUE klass) {
   DefineMethod(klass, "player_info", Video_PlayerInfo);
 }
@@ -64,28 +71,24 @@ void DefineVideoPlayerInfo(VALUE klass) {
 RB_DEF_TYPE(Video);
 
 RB_FUNC(Video_initialize) {
+  CheckInitializer(self, kVideoDataType);
   urge::ExceptionState exception_state;
   VALUE filename_val;
-  const char* filename_data;
-  size_t filename_size;
   ParseArgs(argc, argv, "o", &filename_val);
-  CheckString(filename_val, &filename_data, &filename_size);
+  filename_val = rb_obj_as_string(filename_val);
 
   urge::Video* result = nullptr;
 
   {
     urge::RefPtr<urge::Video> value = urge::MakeRefCounted<urge::Video>(
-        exception_state, std::string(filename_data, filename_size));
+        exception_state, CopyRubyString(filename_val));
     result = exception_state.HadException() ? nullptr : value.get();
     if (result)
       result->AddRef();
   }
   RaiseException(exception_state);
 
-  VALUE object = SetupSelfData(self, result);
-  if (result)
-    result->Release();
-  return object;
+  return AttachOwnedObject(self, result, kVideoDataType);
 }
 
 RB_FUNC(Video_Play) {
@@ -200,10 +203,7 @@ RB_FUNC(Video_GetAudioStream) {
       result->AddRef();
   }
 
-  VALUE value = WrapObject(result, kAudioStreamDataType);
-  if (result)
-    result->Release();
-  return value;
+  return WrapOwnedObject(result, kAudioStreamDataType);
 }
 
 RB_FUNC(Video_Update) {

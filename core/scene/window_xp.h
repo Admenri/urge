@@ -96,6 +96,7 @@ class WindowXP : public Node {
   friend class WindowXPAbove;
 
   void DisposeObject() override;
+  void ParentChanged(const RefPtr<Node>& parent) override;
   bool Prepare(DrawParam param) override;
   bool DoDraw(DrawParam param) override;
 

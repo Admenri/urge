@@ -50,6 +50,8 @@ Mesh3D::~Mesh3D() = default;
 
 ATTR_DEF(Mesh3D, RefPtr<Skeleton3D>, Skeleton) {
   if (value.has_value()) {
+    if (CreatesScene3DOwnershipCycle(this, value->get()))
+      return std::nullopt;
     skeleton_ = *value;
     groups_.clear();
     return std::nullopt;

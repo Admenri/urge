@@ -26,7 +26,7 @@ namespace binding {
 
 // --- GENERATED BEGIN ---
 // -------------------------------------------------------------------------
-// Graphics  (core/graphics/graphics.h:59-119)
+// Graphics  (core/graphics/graphics.h:61-122)
 // -------------------------------------------------------------------------
 
 RB_FUNC(Graphics_Update) {
@@ -123,14 +123,12 @@ RB_FUNC(Graphics_Transition) {
     urge::ExceptionState exception_state;
     int duration;
     VALUE filename_val;
-    const char* filename_data;
-    size_t filename_size;
     ParseArgs(argc, argv, "io", &duration, &filename_val);
-    CheckString(filename_val, &filename_data, &filename_size);
+    filename_val = rb_obj_as_string(filename_val);
 
     {
       urge::Graphics::Get().Transition(exception_state, duration,
-          std::string(filename_data, filename_size));
+          CopyRubyString(filename_val));
     }
     RaiseException(exception_state);
 
@@ -140,14 +138,12 @@ RB_FUNC(Graphics_Transition) {
     urge::ExceptionState exception_state;
     int duration, vague;
     VALUE filename_val;
-    const char* filename_data;
-    size_t filename_size;
     ParseArgs(argc, argv, "ioi", &duration, &filename_val, &vague);
-    CheckString(filename_val, &filename_data, &filename_size);
+    filename_val = rb_obj_as_string(filename_val);
 
     {
       urge::Graphics::Get().Transition(exception_state, duration,
-          std::string(filename_data, filename_size), vague);
+          CopyRubyString(filename_val), vague);
     }
     RaiseException(exception_state);
 
@@ -229,12 +225,11 @@ RB_FUNC(Graphics_SnapToBitmap) {
     if (result)
       result->AddRef();
   }
+  if (exception_state.HadException() && result)
+    result->Release();
   RaiseException(exception_state);
 
-  VALUE value = WrapObject(result, kBitmapDataType);
-  if (result)
-    result->Release();
-  return value;
+  return WrapOwnedObject(result, kBitmapDataType);
 }
 
 RB_FUNC(Graphics_FrameReset) {
@@ -286,14 +281,12 @@ RB_FUNC(Graphics_PlayMovie) {
   urge::ExceptionState exception_state;
   CheckArgc(argc, 1);
   VALUE filename_val;
-  const char* filename_data;
-  size_t filename_size;
   ParseArgs(argc, argv, "o", &filename_val);
-  CheckString(filename_val, &filename_data, &filename_size);
+  filename_val = rb_obj_as_string(filename_val);
 
   {
     urge::Graphics::Get().PlayMovie(exception_state,
-        std::string(filename_data, filename_size));
+        CopyRubyString(filename_val));
   }
   RaiseException(exception_state);
 
@@ -311,10 +304,7 @@ RB_FUNC(Graphics_GetRootNode) {
       result->AddRef();
   }
 
-  VALUE value = WrapObject(result, kNodeDataType);
-  if (result)
-    result->Release();
-  return value;
+  return WrapOwnedObject(result, kNodeDataType);
 }
 
 RB_FUNC(Graphics_FrameRate) {

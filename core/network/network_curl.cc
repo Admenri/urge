@@ -32,6 +32,7 @@
 #include <memory>
 #include <mutex>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -123,6 +124,10 @@ class CurlWebSocketImpl final : public WebSocketImpl {
     }
     if (worker_.joinable())
       worker_.join();
+
+    std::lock_guard<std::mutex> lock(mutex_);
+    ready_state_ = WebSocket::ClosedState;
+    ClearOutgoing();
   }
 
   void Poll(WebSocket& self) override {
@@ -130,8 +135,7 @@ class CurlWebSocketImpl final : public WebSocketImpl {
 
     self.ready_state_ = ready_state_;
     self.dropped_ = dropped_;
-    if (!error_.empty())
-      self.error_ = error_;
+    self.error_ = error_;
   }
 
   void Swap() override {
@@ -142,33 +146,20 @@ class CurlWebSocketImpl final : public WebSocketImpl {
       worker_queue_.pop_front();
     }
 
-    while (static_cast<int32_t>(main_queue_.size()) > max_events_) {
-      auto it = std::find_if(main_queue_.begin(), main_queue_.end(),
-                             [](const RefPtr<NetworkEvent>& event) {
-                               return event->type_ != NetworkEvent::Close &&
-                                      event->type_ != NetworkEvent::Error;
-                             });
-      if (it == main_queue_.end())
-        break;
-
-      main_queue_.erase(it);
-      ++dropped_;
-    }
+    LimitEvents(main_queue_, worker_queue_, max_events_, event_bytes_,
+                dropped_);
   }
 
   void SetMaxEvents(int32_t max_events) override {
     std::lock_guard<std::mutex> lock(mutex_);
     max_events_ = max_events;
+    LimitEvents(main_queue_, worker_queue_, max_events_, event_bytes_,
+                dropped_);
   }
 
   RefPtr<NetworkEvent> NextEvent() override {
     std::lock_guard<std::mutex> lock(mutex_);
-    if (main_queue_.empty())
-      return nullptr;
-
-    auto event = std::move(main_queue_.front());
-    main_queue_.pop_front();
-    return event;
+    return PopEvent(main_queue_, event_bytes_);
   }
 
   int32_t Pending() override {
@@ -197,32 +188,65 @@ class CurlWebSocketImpl final : public WebSocketImpl {
     std::string data;
     unsigned int flags = 0;
     std::size_t offset = 0;
+
+    static size_t Bytes(std::string_view data) {
+      return sizeof(Outgoing) + data.size();
+    }
   };
 
-  void QueueSend(std::string data, unsigned int flags) {
+  // Leave room for control traffic even when application sends fill the queue.
+  static constexpr size_t kMaxQueuedControlBytes = 16 * 1024;
+
+  bool EnqueueSend(const std::string& data, unsigned int flags, size_t limit) {
+    if (outgoing_bytes_ >= limit ||
+        Outgoing::Bytes(data) > limit - outgoing_bytes_)
+      return false;
+    outgoing_.push_back(Outgoing{data, flags});
+    outgoing_bytes_ += Outgoing::Bytes(data);
+    return true;
+  }
+
+  void QueueSend(const std::string& data, unsigned int flags) {
     std::lock_guard<std::mutex> lock(mutex_);
-    if (ready_state_ != WebSocket::OpenState)
+    if (stopping_ || ready_state_ != WebSocket::OpenState)
       return;
 
-    outgoing_.push_back(Outgoing{std::move(data), flags});
+    const size_t limit = flags & (CURLWS_CLOSE | CURLWS_PING)
+                             ? kMaxQueuedSendBytes + kMaxQueuedControlBytes
+                             : kMaxQueuedSendBytes;
+    if (!EnqueueSend(data, flags, limit)) {
+      error_ = kSendBudgetError;
+      return;
+    }
+    if (error_ == kSendBudgetError)
+      error_.clear();
     if (flags & CURLWS_CLOSE)
       ready_state_ = WebSocket::Closing;
   }
 
-  void QueueControl(std::string data, unsigned int flags) {
+  bool QueueControl(const std::string& data, unsigned int flags) {
     std::lock_guard<std::mutex> lock(mutex_);
-    outgoing_.push_back(Outgoing{std::move(data), flags});
+    return EnqueueSend(data, flags,
+                       kMaxQueuedSendBytes + kMaxQueuedControlBytes);
+  }
+
+  void ClearOutgoing() {
+    outgoing_.clear();
+    outgoing_bytes_ = 0;
   }
 
   void PushEvent(RefPtr<NetworkEvent> event) {
     std::lock_guard<std::mutex> lock(mutex_);
-    worker_queue_.push_back(std::move(event));
+    QueueEvent(main_queue_, worker_queue_, std::move(event), max_events_,
+               event_bytes_, dropped_);
   }
 
   void Finish(int32_t state, const std::string& error) {
     std::lock_guard<std::mutex> lock(mutex_);
     ready_state_ = state;
-    error_ = error;
+    if (!error.empty())
+      error_ = error;
+    ClearOutgoing();
   }
 
   void Fail(const std::string& message) {
@@ -237,7 +261,8 @@ class CurlWebSocketImpl final : public WebSocketImpl {
       Outgoing item;
       {
         std::lock_guard<std::mutex> lock(mutex_);
-        if (outgoing_.empty() || ready_state_ == WebSocket::ClosedState)
+        if (outgoing_.empty() || stopping_ ||
+            ready_state_ == WebSocket::ClosedState)
           return true;
 
         item = std::move(outgoing_.front());
@@ -258,12 +283,16 @@ class CurlWebSocketImpl final : public WebSocketImpl {
         outgoing_.push_front(std::move(item));
         return true;
       }
+      {
+        std::lock_guard<std::mutex> lock(mutex_);
+        outgoing_bytes_ -= Outgoing::Bytes(item.data);
+      }
       if (item.flags & CURLWS_CLOSE)
         close_sent_ = true;
     }
   }
 
-  void HandleFrame(const std::string& chunk, const struct curl_ws_frame* meta) {
+  void HandleFrame(std::string_view chunk, const struct curl_ws_frame* meta) {
     if (meta->flags & (CURLWS_PING | CURLWS_PONG | CURLWS_CLOSE)) {
       if (meta->offset == 0)
         control_.clear();
@@ -271,7 +300,8 @@ class CurlWebSocketImpl final : public WebSocketImpl {
       if (meta->bytesleft > 0)
         return;
       if (meta->flags & CURLWS_PING) {
-        QueueControl(control_, CURLWS_PONG);
+        if (!QueueControl(control_, CURLWS_PONG))
+          Fail(kSendBudgetError);
       } else if (meta->flags & CURLWS_CLOSE) {
         auto event = MakeEvent(NetworkEvent::Close);
         event->code_ = 1005;
@@ -281,8 +311,10 @@ class CurlWebSocketImpl final : public WebSocketImpl {
           event->reason_ = control_.substr(2);
         }
         // Reply to a server-initiated close before releasing the connection.
-        if (!close_sent_)
-          QueueControl(control_, CURLWS_CLOSE);
+        if (!close_sent_ && !QueueControl(control_, CURLWS_CLOSE)) {
+          Fail(kSendBudgetError);
+          return;
+        }
         received_close_ = std::move(event);
         std::lock_guard<std::mutex> lock(mutex_);
         ready_state_ = WebSocket::Closing;
@@ -292,19 +324,28 @@ class CurlWebSocketImpl final : public WebSocketImpl {
 
     if (!(meta->flags & (CURLWS_TEXT | CURLWS_BINARY)))
       return;
-    if (!in_message_) {
-      in_message_ = true;
-      fragment_.clear();
-    }
-    fragment_ += chunk;
     // bytesleft describes the current frame; CONT means another frame follows.
-    if (meta->bytesleft > 0 || (meta->flags & CURLWS_CONT))
+    const bool complete = meta->bytesleft == 0 && !(meta->flags & CURLWS_CONT);
+    if (discard_message_) {
+      discard_message_ = !complete;
+      return;
+    }
+    if (chunk.size() > kMaxMessageBytes - fragment_.size()) {
+      std::string().swap(fragment_);
+      discard_message_ = !complete;
+      std::lock_guard<std::mutex> lock(mutex_);
+      CountDropped(dropped_);
+      error_ = kReceiveBudgetError;
+      return;
+    }
+
+    fragment_.append(chunk);
+    if (!complete)
       return;
 
     auto event = MakeEvent(NetworkEvent::Message);
-    event->data_ = std::move(fragment_);
+    event->data_.swap(fragment_);
     PushEvent(std::move(event));
-    in_message_ = false;
   }
 
   void Run() {
@@ -434,13 +475,13 @@ class CurlWebSocketImpl final : public WebSocketImpl {
           break;
         }
 
-        HandleFrame(std::string(buffer.data(), received), meta);
+        HandleFrame(std::string_view(buffer.data(), received), meta);
         if (received_close_)
           break;
 
         {
           std::lock_guard<std::mutex> lock(mutex_);
-          if (ready_state_ == WebSocket::ClosedState)
+          if (stopping_ || ready_state_ == WebSocket::ClosedState)
             break;
         }
       }
@@ -453,6 +494,8 @@ class CurlWebSocketImpl final : public WebSocketImpl {
     }
 
     curl_easy_cleanup(handle);
+    std::string().swap(fragment_);
+    Finish(WebSocket::ClosedState, {});
   }
 
   NetworkBackend* backend_ = nullptr;
@@ -472,14 +515,16 @@ class CurlWebSocketImpl final : public WebSocketImpl {
   int32_t max_events_ = 1024;
 
   std::string fragment_;
-  bool in_message_ = false;
+  bool discard_message_ = false;
   std::string control_;
   bool close_sent_ = false;
   RefPtr<NetworkEvent> received_close_;
 
   std::deque<Outgoing> outgoing_;
-  std::deque<RefPtr<NetworkEvent>> worker_queue_;
-  std::deque<RefPtr<NetworkEvent>> main_queue_;
+  size_t outgoing_bytes_ = 0;
+  EventQueue worker_queue_;
+  EventQueue main_queue_;
+  size_t event_bytes_ = 0;
 };
 
 class CurlFetchImpl final : public FetchImpl {
@@ -514,46 +559,74 @@ class CurlFetchImpl final : public FetchImpl {
     if (completed_)
       return;
     aborted_.store(true);
-    started_ = true;  // Aborting an idle request must not allow a later start.
+    if (!started_) {
+      std::string().swap(body_);
+      std::vector<std::string>().swap(headers_);
+      started_ = true;  // An aborted request cannot start.
+    }
     result_error_ = "the request was aborted";
     completed_ = finished_ = true;
     // The worker observes aborted_ in its progress callback; never block Ruby.
   }
 
   void Poll(Fetch& self) override {
-    std::lock_guard<std::mutex> lock(mutex_);
-    if (!self.done_)
-      self.progress_ = progress_.load();
-    if (!finished_)
-      return;
+    {
+      std::lock_guard<std::mutex> lock(mutex_);
+      if (!self.done_)
+        self.progress_ = progress_.load();
+      if (!finished_)
+        return;
 
-    self.body_ = std::move(result_body_);
-    self.status_ = result_status_;
-    self.status_text_ = std::move(result_status_text_);
-    self.error_ = std::move(result_error_);
-    self.headers_ = std::move(result_headers_);
-    self.done_ = true;
-    self.success_ =
-        self.error_.empty() && result_status_ >= 200 && result_status_ < 300;
-    self.progress_ = 1.0f;
+      self.body_ = std::move(result_body_);
+      self.status_ = result_status_;
+      self.status_text_ = std::move(result_status_text_);
+      self.error_ = std::move(result_error_);
+      self.headers_ = std::move(result_headers_);
+      self.done_ = true;
+      self.success_ =
+          self.error_.empty() && result_status_ >= 200 && result_status_ < 300;
+      self.progress_ = 1.0f;
+      finished_ = false;
+    }
 
-    finished_ = false;
+    // Normal completion comes from the worker's final step. Abort marks the
+    // result done before the worker exits, so leave that join to destruction.
+    if (!aborted_)
+      Join();
   }
 
  private:
+  struct ResponseBody {
+    std::string data;
+    bool too_large = false;
+  };
+
+  static size_t WriteBody(char* data, size_t size, size_t count, void* user) {
+    auto& body = *static_cast<ResponseBody*>(user);
+    const size_t bytes = size * count;
+    if (bytes > kMaxResponseBytes - body.data.size()) {
+      body.too_large = true;
+      return 0;
+    }
+    body.data.append(data, bytes);
+    return bytes;
+  }
+
   void Join() {
     if (worker_.joinable())
       worker_.join();
   }
 
   void Run() {
+    const std::string request_body = std::move(body_);
+    const std::vector<std::string> headers = std::move(headers_);
     CURL* handle = curl_easy_init();
     if (!handle) {
       FinishWithError("curl_easy_init failed");
       return;
     }
 
-    std::string body;
+    ResponseBody body;
     std::vector<std::string> header_lines;
     curl_slist* request_headers = nullptr;
 
@@ -575,7 +648,7 @@ class CurlFetchImpl final : public FetchImpl {
                                   static_cast<float>(total));
           return self->aborted_.load() ? 1 : 0;
         });
-    curl_easy_setopt(handle, CURLOPT_WRITEFUNCTION, OnWrite);
+    curl_easy_setopt(handle, CURLOPT_WRITEFUNCTION, WriteBody);
     curl_easy_setopt(handle, CURLOPT_WRITEDATA, &body);
     curl_easy_setopt(handle, CURLOPT_HEADERFUNCTION, OnHeader);
     curl_easy_setopt(handle, CURLOPT_HEADERDATA, &header_lines);
@@ -585,15 +658,23 @@ class CurlFetchImpl final : public FetchImpl {
       curl_easy_setopt(handle, CURLOPT_NOBODY, 1L);
     } else if (method_ != "GET" && method_ != "get") {
       curl_easy_setopt(handle, CURLOPT_CUSTOMREQUEST, method_.c_str());
-      if (!body_.empty()) {
-        curl_easy_setopt(handle, CURLOPT_POSTFIELDS, body_.data());
-        curl_easy_setopt(handle, CURLOPT_POSTFIELDSIZE,
-                         static_cast<long>(body_.size()));
+      if (!request_body.empty()) {
+        curl_easy_setopt(handle, CURLOPT_POSTFIELDS, request_body.data());
+        curl_easy_setopt(handle, CURLOPT_POSTFIELDSIZE_LARGE,
+                         static_cast<curl_off_t>(request_body.size()));
       }
     }
 
-    for (const auto& line : headers_)
-      request_headers = curl_slist_append(request_headers, line.c_str());
+    for (const auto& line : headers) {
+      auto* appended = curl_slist_append(request_headers, line.c_str());
+      if (!appended) {
+        curl_slist_free_all(request_headers);
+        curl_easy_cleanup(handle);
+        FinishWithError("the fetch request headers could not be allocated");
+        return;
+      }
+      request_headers = appended;
+    }
     if (request_headers)
       curl_easy_setopt(handle, CURLOPT_HTTPHEADER, request_headers);
 
@@ -611,9 +692,12 @@ class CurlFetchImpl final : public FetchImpl {
       return;
 
     result_status_ = static_cast<int32_t>(status);
-    result_body_ = std::move(body);
+    if (!body.too_large)
+      result_body_ = std::move(body.data);
     result_headers_ = std::move(header_lines);
-    if (code != CURLE_OK)
+    if (body.too_large)
+      result_error_ = kResponseBudgetError;
+    else if (code != CURLE_OK)
       result_error_ = curl_easy_strerror(code);
     else if (!result_headers_.empty()) {
       const auto& status_line = result_headers_.front();
@@ -700,12 +784,14 @@ class CurlNetworkBackend final : public NetworkBackend {
   }
 
   std::unique_ptr<FetchImpl> CreateFetchImpl(
-      const std::string& url,
-      const std::string& method,
-      const std::string& body,
-      const std::vector<std::string>& headers,
+      std::string url,
+      std::string method,
+      std::string body,
+      std::vector<std::string> headers,
       int32_t timeout) override {
-    return std::make_unique<CurlFetchImpl>(url, method, body, headers, timeout);
+    return std::make_unique<CurlFetchImpl>(
+        std::move(url), std::move(method), std::move(body), std::move(headers),
+        timeout);
   }
 
   void CloseAll() override {

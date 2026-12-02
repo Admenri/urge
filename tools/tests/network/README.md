@@ -70,6 +70,10 @@ raise 'invalid UTF-8' unless text.valid_encoding?
 
 `body` / `data` 每次返回独立的字符串，调用者修改返回值不会改写 Fetch 响应或已有事件。
 
+每个 WebSocket 最多积压 16 MiB 待发数据，超过时本次发送被拒绝，`error` 会给出原因。
+单条入站消息最多 16 MiB，超过时计入 `dropped`。两个接收队列共用 32 MiB 字节预算，
+此外还受 `Network.max_events` 限制。Fetch 最多接受 64 MiB 已解码正文，超过时按传输失败处理。
+
 `Network.timeout` 单位为秒，在对象创建时读取。Fetch 限制整个请求，WebSocket 限制连接握手。`abort` 使尚未完成的 Fetch 进入终态：`done?` 为真、`success?` 为假并提供错误信息；之后的 `start` 不会重启它。收到 HTTP 非 2xx 响应时，`success?` 为假，但保留正文、响应头和状态文本，`error` 仅用于传输错误。
 
 ## 覆盖范围

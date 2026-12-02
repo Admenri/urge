@@ -197,6 +197,174 @@ check('uncaptured WebGPU validation errors do not terminate Ruby') do
   File.write('validation-recovered.txt', 'Ruby continued after GPU validation')
 end
 
+check('incremental bitmap batches preserve draw order without Graphics.update') do
+  source = Bitmap.new(1, 1)
+  target = Bitmap.new(2, 1)
+  rect = Rect.new(0, 0, 1, 1)
+  green = Color.new(0, 255, 0)
+  red = Color.new(255, 0, 0)
+  1023.times { source.fill_rect(rect, green) }
+  target.blt(0, 0, source, rect)
+  source.fill_rect(rect, red)
+  target.blt(1, 0, source, rect)
+  left = target.get_pixel(0, 0)
+  right = target.get_pixel(1, 0)
+  assert(left.red == 0 && left.green == 255 && right.red == 255 && right.green == 0,
+         'pending blits rendered out of order')
+ensure
+  target.dispose if target
+  source.dispose if source
+end
+
+check('legacy bitmap blits ignore a disposed source and reject a disposed target') do
+  source = Bitmap.new(1, 1)
+  target = Bitmap.new(1, 1)
+  rect = source.rect
+  source.fill_rect(rect, Color.new(255, 0, 0))
+  target.fill_rect(rect, Color.new(0, 255, 0))
+  source.dispose
+  assert(target.blt(0, 0, source, rect).nil?, 'blt return value')
+  assert(target.stretch_blt(rect, source, rect).nil?, 'stretch_blt return value')
+  pixel = target.get_pixel(0, 0)
+  assert(pixel.red == 0 && pixel.green == 255, 'disposed source modified the target')
+
+  target.dispose
+  expect_gpu_error { target.blt(0, 0, source, rect) }
+  expect_gpu_error { target.stretch_blt(rect, source, rect) }
+ensure
+  target.dispose if target
+  source.dispose if source
+end
+
+check('bitmap binding validates before conversion and rechecks after callbacks') do
+  bitmap = Bitmap.new(32, 24)
+  malformed_text = Object.new
+  malformed_text.define_singleton_method(:to_s) { raise 'unexpected text conversion' }
+  begin
+    bitmap.draw_text(nil, malformed_text)
+    raise 'invalid rectangle was accepted'
+  rescue TypeError, ArgumentError
+  end
+
+  disposing_text = Object.new
+  disposing_text.define_singleton_method(:to_s) do
+    bitmap.dispose
+    GC.compact
+    'test'
+  end
+  expect_gpu_error { bitmap.text_size(disposing_text) }
+  expect_gpu_error { bitmap.text_size(malformed_text) }
+  begin
+    bitmap.text_size
+    raise 'text_size accepted invalid arity'
+  rescue ArgumentError
+  end
+ensure
+  bitmap.dispose if bitmap
+end
+
+class CopyCacheBitmap < Bitmap
+end
+
+class CopyCacheWindow < Window
+  def initialize_copy(_source)
+  end
+end
+
+def window_with_reinitialized_copy
+  window = CopyCacheWindow.new
+  window.contents = CopyCacheBitmap.new(8, 8)
+  window.contents.instance_variable_set(:@identity, 37)
+  window.dup.send(:initialize)
+  window
+end
+
+check('reinitializing a Window copy keeps the original contents wrapper alive') do
+  window = window_with_reinitialized_copy
+  GC.compact
+  GC.start
+  contents = window.contents
+  assert(contents.class == CopyCacheBitmap && contents.instance_variable_get(:@identity) == 37,
+         'copy initialization cleared the original cache')
+ensure
+  window.dispose if window
+end
+
+check('bitmap transition validates a mapping only when it draws transition frames') do
+  mapping = Bitmap.new(1, 1)
+  mapping.dispose
+  frame = Graphics.frame_count
+  Graphics.brightness = 32
+  assert(Graphics.transition_bitmap(1, mapping).nil?, 'unfrozen transition return value')
+  assert(Graphics.frame_count == frame && Graphics.brightness == 32, 'unfrozen transition changed state')
+
+  Graphics.freeze
+  expect_gpu_error { Graphics.transition_bitmap(1, mapping) }
+  assert(Graphics.frame_count == frame && Graphics.brightness == 32, 'failed transition changed state')
+  assert(Graphics.transition_bitmap(0, mapping).nil?, 'zero-frame transition return value')
+  assert(Graphics.frame_count == frame && Graphics.brightness == 255, 'zero-frame transition presented a frame or kept the dark tint')
+  assert(Graphics.transition_bitmap(1, mapping).nil?, 'zero-frame transition did not unfreeze')
+ensure
+  Graphics.transition(0)
+  Graphics.brightness = 255
+end
+
+check('scene ownership cycle rejection is independent of assignment order') do
+  skeleton = Skeleton3D.new
+  skeleton.set_bones([-1], [0.0] * 16)
+  bone = skeleton.bone_at(0)
+  mesh = Mesh3D.new
+  renderer = MeshRenderer3D.new
+
+  mesh.skeleton = skeleton
+  renderer.mesh = mesh
+  bone.add_child(renderer)
+  assert(renderer.parent.nil?, 'bone kept a child which owns its skeleton')
+
+  mesh.skeleton = nil
+  bone.add_child(renderer)
+  assert(renderer.parent.equal?(bone), 'acyclic reparent was rejected')
+  mesh.skeleton = skeleton
+  assert(mesh.skeleton.nil?, 'mesh kept a skeleton which owns its renderer')
+
+  renderer.mesh = nil
+  mesh.skeleton = skeleton
+  assert(mesh.skeleton.equal?(skeleton), 'acyclic skeleton assignment was rejected')
+  renderer.mesh = mesh
+  assert(renderer.mesh.nil?, 'renderer kept a mesh which owns its bone')
+end
+
+check('shadow outputs survive disabling their producer and release on rename or removal') do
+  graph = RenderGraph3D.new
+  graph.shadow_size = 16
+  world = World3D.new(0, 0, 16, 16)
+  world.scene = Scene3D.new
+  world.camera = Camera3D.new
+  world.graph = graph
+  pass = graph.add_pass('depth')
+  pass.depth_only = true
+  pass.colors = ['first_shadow']
+  Graphics.update
+  first_shadow = graph.get_texture('first_shadow')
+  assert(first_shadow.width == 16, 'live shadow target missing')
+
+  pass.enabled = false
+  Graphics.update
+  assert(graph.get_texture('first_shadow').equal?(first_shadow), 'disabled producer lost its shadow target')
+
+  pass.colors = ['next_shadow']
+  expect_gpu_error { graph.get_texture('first_shadow') }
+  pass.enabled = true
+  Graphics.update
+  assert(graph.get_texture('next_shadow').width == 16, 'renamed shadow target missing')
+
+  pass.enabled = false
+  graph.remove_pass('depth')
+  expect_gpu_error { graph.get_texture('next_shadow') }
+ensure
+  world.dispose if world
+end
+
 $buffers.each(&:destroy)
 $results << 'SKIP successful GPUBuffer#write and map_state: native backend implementation deferred'
 $results << 'ALL_OK' unless $results.any? { |line| line.start_with?('FAIL') }

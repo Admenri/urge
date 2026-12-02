@@ -22,6 +22,7 @@
 
 #include "core/system/filesystem.h"
 
+#include "SDL3/SDL_error.h"
 #include "SDL3/SDL_system.h"
 #include "physfs.h"
 
@@ -203,7 +204,10 @@ SDL_IOStream* WrapperRWops(PHYSFS_File* handle) {
   iface.write = PHYS_RWopsWrite;
   iface.close = PHYS_RWopsClose;
 
-  return SDL_OpenIO(&iface, handle);
+  auto* stream = SDL_OpenIO(&iface, handle);
+  if (!stream)
+    PHYSFS_close(handle);
+  return stream;
 }
 
 struct OpenReadEnumData {
@@ -248,6 +252,11 @@ PHYSFS_EnumerateCallbackResult OpenReadEnumCallback(void* data,
   }
 
   SDL_IOStream* ops = WrapperRWops(file);
+  if (!ops) {
+    enum_data->physfs_error = std::format("could not open {}: {}", fullpath,
+                                         SDL_GetError());
+    return PHYSFS_ENUM_ERROR;
+  }
   if (enum_data->callback(ops, FindFileExtName(filename.c_str()))) {
     enum_data->match_count++;
     return PHYSFS_ENUM_STOP;
@@ -382,7 +391,11 @@ SDL_IOStream* IOService::OpenReadRaw(URGE_EXCEPT, const std::string& filename) {
                     PHYSFS_getErrorByCode(PHYSFS_getLastErrorCode()), filename);
     return {};
   }
-  return WrapperRWops(file);
+  auto* stream = WrapperRWops(file);
+  if (!stream)
+    exception_state.Throw(ExceptionState::kIOError, "{}: {}", filename,
+                          SDL_GetError());
+  return stream;
 }
 
 SDL_IOStream* IOService::OpenWrite(URGE_EXCEPT, const std::string& filename) {
@@ -392,7 +405,11 @@ SDL_IOStream* IOService::OpenWrite(URGE_EXCEPT, const std::string& filename) {
                     PHYSFS_getErrorByCode(PHYSFS_getLastErrorCode()), filename);
     return {};
   }
-  return WrapperRWops(file);
+  auto* stream = WrapperRWops(file);
+  if (!stream)
+    exception_state.Throw(ExceptionState::kIOError, "{}: {}", filename,
+                          SDL_GetError());
+  return stream;
 }
 
 }

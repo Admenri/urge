@@ -27,6 +27,7 @@ namespace binding {
 RB_DEF_TYPE(Vector2);
 
 RB_FUNC(Vector2_initialize) {
+  CheckInitializer(self, kVector2DataType);
   if (argc == 0) {
     // initialize()
 
@@ -39,10 +40,7 @@ RB_FUNC(Vector2_initialize) {
         result->AddRef();
     }
 
-    VALUE object = SetupSelfData(self, result);
-    if (result)
-      result->Release();
-    return object;
+    return AttachOwnedObject(self, result, kVector2DataType);
   } else if (argc == 1) {
     // initialize(v)
     double v;
@@ -58,10 +56,7 @@ RB_FUNC(Vector2_initialize) {
         result->AddRef();
     }
 
-    VALUE object = SetupSelfData(self, result);
-    if (result)
-      result->Release();
-    return object;
+    return AttachOwnedObject(self, result, kVector2DataType);
   } else if (argc == 2) {
     // initialize(xv, yv)
     double xv, yv;
@@ -77,16 +72,14 @@ RB_FUNC(Vector2_initialize) {
         result->AddRef();
     }
 
-    VALUE object = SetupSelfData(self, result);
-    if (result)
-      result->Release();
-    return object;
+    return AttachOwnedObject(self, result, kVector2DataType);
   } else {
     ArgcError(argc);
   }
 }
 
 RB_FUNC(Vector2_initialize_copy) {
+  CheckInitializer(self, kVector2DataType);
   VALUE other_val = Qnil;
   CheckArgc(argc, 1);
   ParseArgs(argc, argv, "o", &other_val);
@@ -102,10 +95,7 @@ RB_FUNC(Vector2_initialize_copy) {
       result->AddRef();
   }
 
-  VALUE object = SetupSelfData(self, result);
-  if (result)
-    result->Release();
-  return object;
+  return AttachOwnedObject(self, result, kVector2DataType);
 }
 
 RB_FUNC(Vector2_Set) {

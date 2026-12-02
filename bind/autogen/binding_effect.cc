@@ -35,69 +35,57 @@ namespace binding {
 RB_DEF_TYPE(Effect);
 
 RB_FUNC(Effect_initialize) {
+  CheckInitializer(self, kEffectDataType);
   if (argc == 2) {
     // initialize(vs_wgsl, fs_wgsl)
     urge::ExceptionState exception_state;
     VALUE vs_wgsl_val, fs_wgsl_val;
-    const char* vs_wgsl_data;
-    size_t vs_wgsl_size, fs_wgsl_size;
-    const char* fs_wgsl_data;
     ParseArgs(argc, argv, "oo", &vs_wgsl_val, &fs_wgsl_val);
-    CheckString(vs_wgsl_val, &vs_wgsl_data, &vs_wgsl_size);
-    CheckString(fs_wgsl_val, &fs_wgsl_data, &fs_wgsl_size);
+    vs_wgsl_val = rb_obj_as_string(vs_wgsl_val);
+    fs_wgsl_val = rb_obj_as_string(fs_wgsl_val);
 
     urge::Effect* result = nullptr;
 
     {
       urge::RefPtr<urge::Effect> value = urge::MakeRefCounted<urge::Effect>(
-          exception_state, std::string(vs_wgsl_data, vs_wgsl_size),
-          std::string(fs_wgsl_data, fs_wgsl_size));
+          exception_state, CopyRubyString(vs_wgsl_val),
+          CopyRubyString(fs_wgsl_val));
       result = exception_state.HadException() ? nullptr : value.get();
       if (result)
         result->AddRef();
     }
     RaiseException(exception_state);
 
-    VALUE object = SetupSelfData(self, result);
-    if (result)
-      result->Release();
-    return object;
+    return AttachOwnedObject(self, result, kEffectDataType);
   } else if (argc == 3) {
     // initialize(vs_wgsl, fs_wgsl, blend_states)
     urge::ExceptionState exception_state;
     VALUE vs_wgsl_val, fs_wgsl_val, blend_states_val;
-    const char* vs_wgsl_data;
-    size_t vs_wgsl_size, fs_wgsl_size, blend_states_size;
-    const char* fs_wgsl_data;
-    const char* blend_states_data;
     ParseArgs(argc, argv, "ooo", &vs_wgsl_val, &fs_wgsl_val, &blend_states_val);
-    CheckString(vs_wgsl_val, &vs_wgsl_data, &vs_wgsl_size);
-    CheckString(fs_wgsl_val, &fs_wgsl_data, &fs_wgsl_size);
-    CheckString(blend_states_val, &blend_states_data, &blend_states_size);
+    vs_wgsl_val = rb_obj_as_string(vs_wgsl_val);
+    fs_wgsl_val = rb_obj_as_string(fs_wgsl_val);
+    blend_states_val = rb_obj_as_string(blend_states_val);
 
     urge::Effect* result = nullptr;
 
     {
       urge::RefPtr<urge::Effect> value = urge::MakeRefCounted<urge::Effect>(
-          exception_state, std::string(vs_wgsl_data, vs_wgsl_size),
-          std::string(fs_wgsl_data, fs_wgsl_size),
-          std::string(blend_states_data, blend_states_size));
+          exception_state, CopyRubyString(vs_wgsl_val),
+          CopyRubyString(fs_wgsl_val), CopyRubyString(blend_states_val));
       result = exception_state.HadException() ? nullptr : value.get();
       if (result)
         result->AddRef();
     }
     RaiseException(exception_state);
 
-    VALUE object = SetupSelfData(self, result);
-    if (result)
-      result->Release();
-    return object;
+    return AttachOwnedObject(self, result, kEffectDataType);
   } else {
     ArgcError(argc);
   }
 }
 
 RB_FUNC(Effect_initialize_copy) {
+  CheckInitializer(self, kEffectDataType);
   urge::ExceptionState exception_state;
   VALUE other_val = Qnil;
   CheckArgc(argc, 1);
@@ -115,10 +103,7 @@ RB_FUNC(Effect_initialize_copy) {
   }
   RaiseException(exception_state);
 
-  VALUE object = SetupSelfData(self, result);
-  if (result)
-    result->Release();
-  return object;
+  return AttachOwnedObject(self, result, kEffectDataType);
 }
 
 RB_FUNC(Effect_SetFloat) {
@@ -192,20 +177,19 @@ RB_FUNC(Effect_SetSampler) {
 }
 
 RB_FUNC(Effect_SetBlock) {
-  auto* self_obj = GetSelfData<urge::Effect>(self);
+  (void)GetSelfData<urge::Effect>(self);
 
   urge::ExceptionState exception_state;
   CheckArgc(argc, 2);
   uint32_t slot;
   VALUE uniform_block_val;
-  const char* uniform_block_data;
-  size_t uniform_block_size;
   ParseArgs(argc, argv, "uo", &slot, &uniform_block_val);
-  CheckString(uniform_block_val, &uniform_block_data, &uniform_block_size);
+  uniform_block_val = rb_obj_as_string(uniform_block_val);
+  auto* self_obj = GetSelfData<urge::Effect>(self);
 
   {
     self_obj->SetBlock(exception_state, slot,
-        std::string(uniform_block_data, uniform_block_size));
+        CopyRubyString(uniform_block_val));
   }
   RaiseException(exception_state);
 

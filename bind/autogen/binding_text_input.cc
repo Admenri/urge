@@ -99,11 +99,7 @@ RB_FUNC(TextInput_Text) {
     result = new std::string(urge::TextInput::Get().Text());
   }
 
-  VALUE value = rb_enc_str_new(
-      result->data(), static_cast<long>(result->size()),
-      rb_utf8_encoding());
-  delete result;
-  return value;
+  return WrapOwnedString(result, false);
 }
 
 RB_FUNC(TextInput_Composition) {
@@ -114,11 +110,7 @@ RB_FUNC(TextInput_Composition) {
     result = new std::string(urge::TextInput::Get().Composition());
   }
 
-  VALUE value = rb_enc_str_new(
-      result->data(), static_cast<long>(result->size()),
-      rb_utf8_encoding());
-  delete result;
-  return value;
+  return WrapOwnedString(result, false);
 }
 
 RB_FUNC(TextInput_EditingStart) {

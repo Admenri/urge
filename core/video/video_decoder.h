@@ -30,12 +30,24 @@
 
 namespace urge {
 
-struct VideoFrame {
-  Dav1dPicture picture = {};
-  int64_t timestamp = INT64_MIN;
-  bool valid = false;
+class VideoFrame {
+ public:
+  VideoFrame() = default;
+  explicit VideoFrame(Dav1dPicture&& picture) noexcept;
+  ~VideoFrame();
+  VideoFrame(const VideoFrame&) = delete;
+  VideoFrame& operator=(const VideoFrame&) = delete;
+  VideoFrame(VideoFrame&& other) noexcept;
+  VideoFrame& operator=(VideoFrame&& other) noexcept;
 
-  double pts() const { return static_cast<double>(timestamp) / 1000000.0; }
+  bool valid() const { return picture_.data[0] != nullptr; }
+  const Dav1dPicture& picture() const { return picture_; }
+  int64_t timestamp() const { return valid() ? picture_.m.timestamp : INT64_MIN; }
+  double pts() const { return static_cast<double>(timestamp()) / 1000000.0; }
+  void Reset();
+
+ private:
+  Dav1dPicture picture_ = {};
 };
 
 class VideoDecoder {

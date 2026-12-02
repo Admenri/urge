@@ -36,6 +36,7 @@ namespace binding {
 RB_DEF_TYPE_INHERIT(GPURenderPipelineDescriptor, GPUObject);
 
 RB_FUNC(GPURenderPipelineDescriptor_initialize) {
+  CheckInitializer(self, kGPURenderPipelineDescriptorDataType);
 
   urge::GPURenderPipelineDescriptor* result = nullptr;
 
@@ -46,10 +47,7 @@ RB_FUNC(GPURenderPipelineDescriptor_initialize) {
       result->AddRef();
   }
 
-  VALUE object = SetupSelfData(self, result);
-  if (result)
-    result->Release();
-  return object;
+  return AttachOwnedObject(self, result, kGPURenderPipelineDescriptorDataType);
 }
 
 RB_FUNC(GPURenderPipelineDescriptor_GetLabel) {
@@ -62,25 +60,20 @@ RB_FUNC(GPURenderPipelineDescriptor_GetLabel) {
     result = new std::string(self_obj->GetLabel());
   }
 
-  VALUE value = rb_enc_str_new(
-      result->data(), static_cast<long>(result->size()),
-      rb_utf8_encoding());
-  delete result;
-  return value;
+  return WrapOwnedString(result, false);
 }
 
 RB_FUNC(GPURenderPipelineDescriptor_SetLabel) {
-  auto* self_obj = GetSelfData<urge::GPURenderPipelineDescriptor>(self);
+  (void)GetSelfData<urge::GPURenderPipelineDescriptor>(self);
 
   CheckArgc(argc, 1);
   VALUE value_val;
-  const char* value_data;
-  size_t value_size;
   ParseArgs(argc, argv, "o", &value_val);
-  CheckString(value_val, &value_data, &value_size);
+  value_val = rb_obj_as_string(value_val);
+  auto* self_obj = GetSelfData<urge::GPURenderPipelineDescriptor>(self);
 
   {
-    self_obj->SetLabel(std::string(value_data, value_size));
+    self_obj->SetLabel(CopyRubyString(value_val));
   }
 
   return Qnil;
@@ -96,25 +89,20 @@ RB_FUNC(GPURenderPipelineDescriptor_GetVertexEntryPoint) {
     result = new std::string(self_obj->GetVertexEntryPoint());
   }
 
-  VALUE value = rb_enc_str_new(
-      result->data(), static_cast<long>(result->size()),
-      rb_utf8_encoding());
-  delete result;
-  return value;
+  return WrapOwnedString(result, false);
 }
 
 RB_FUNC(GPURenderPipelineDescriptor_SetVertexEntryPoint) {
-  auto* self_obj = GetSelfData<urge::GPURenderPipelineDescriptor>(self);
+  (void)GetSelfData<urge::GPURenderPipelineDescriptor>(self);
 
   CheckArgc(argc, 1);
   VALUE value_val;
-  const char* value_data;
-  size_t value_size;
   ParseArgs(argc, argv, "o", &value_val);
-  CheckString(value_val, &value_data, &value_size);
+  value_val = rb_obj_as_string(value_val);
+  auto* self_obj = GetSelfData<urge::GPURenderPipelineDescriptor>(self);
 
   {
-    self_obj->SetVertexEntryPoint(std::string(value_data, value_size));
+    self_obj->SetVertexEntryPoint(CopyRubyString(value_val));
   }
 
   return Qnil;
@@ -130,25 +118,20 @@ RB_FUNC(GPURenderPipelineDescriptor_GetFragmentEntryPoint) {
     result = new std::string(self_obj->GetFragmentEntryPoint());
   }
 
-  VALUE value = rb_enc_str_new(
-      result->data(), static_cast<long>(result->size()),
-      rb_utf8_encoding());
-  delete result;
-  return value;
+  return WrapOwnedString(result, false);
 }
 
 RB_FUNC(GPURenderPipelineDescriptor_SetFragmentEntryPoint) {
-  auto* self_obj = GetSelfData<urge::GPURenderPipelineDescriptor>(self);
+  (void)GetSelfData<urge::GPURenderPipelineDescriptor>(self);
 
   CheckArgc(argc, 1);
   VALUE value_val;
-  const char* value_data;
-  size_t value_size;
   ParseArgs(argc, argv, "o", &value_val);
-  CheckString(value_val, &value_data, &value_size);
+  value_val = rb_obj_as_string(value_val);
+  auto* self_obj = GetSelfData<urge::GPURenderPipelineDescriptor>(self);
 
   {
-    self_obj->SetFragmentEntryPoint(std::string(value_data, value_size));
+    self_obj->SetFragmentEntryPoint(CopyRubyString(value_val));
   }
 
   return Qnil;
@@ -302,13 +285,14 @@ RB_FUNC(GPURenderPipelineDescriptor_SetColorBlend) {
 }
 
 RB_FUNC(GPURenderPipelineDescriptor_SetDepthStencil) {
-  auto* self_obj = GetSelfData<urge::GPURenderPipelineDescriptor>(self);
+  (void)GetSelfData<urge::GPURenderPipelineDescriptor>(self);
 
   if (argc == 3) {
     // set_depth_stencil(format, depth_write, depth_compare)
     uint32_t format, depth_compare;
     bool depth_write;
     ParseArgs(argc, argv, "ubu", &format, &depth_write, &depth_compare);
+    auto* self_obj = GetSelfData<urge::GPURenderPipelineDescriptor>(self);
 
     {
       self_obj->SetDepthStencil(format, depth_write, depth_compare);
@@ -322,6 +306,7 @@ RB_FUNC(GPURenderPipelineDescriptor_SetDepthStencil) {
     int depth_bias;
     ParseArgs(argc, argv, "ubui", &format, &depth_write, &depth_compare,
         &depth_bias);
+    auto* self_obj = GetSelfData<urge::GPURenderPipelineDescriptor>(self);
 
     {
       self_obj->SetDepthStencil(format, depth_write, depth_compare, depth_bias);
@@ -336,6 +321,7 @@ RB_FUNC(GPURenderPipelineDescriptor_SetDepthStencil) {
     double bias_slope_scale;
     ParseArgs(argc, argv, "ubuif", &format, &depth_write, &depth_compare,
         &depth_bias, &bias_slope_scale);
+    auto* self_obj = GetSelfData<urge::GPURenderPipelineDescriptor>(self);
 
     {
       self_obj->SetDepthStencil(format, depth_write, depth_compare, depth_bias,
@@ -351,6 +337,7 @@ RB_FUNC(GPURenderPipelineDescriptor_SetDepthStencil) {
     double bias_slope_scale, bias_clamp;
     ParseArgs(argc, argv, "ubuiff", &format, &depth_write, &depth_compare,
         &depth_bias, &bias_slope_scale, &bias_clamp);
+    auto* self_obj = GetSelfData<urge::GPURenderPipelineDescriptor>(self);
 
     {
       self_obj->SetDepthStencil(format, depth_write, depth_compare, depth_bias,
@@ -456,12 +443,13 @@ RB_FUNC(GPURenderPipelineDescriptor_SetPrimitive) {
 }
 
 RB_FUNC(GPURenderPipelineDescriptor_SetMultisample) {
-  auto* self_obj = GetSelfData<urge::GPURenderPipelineDescriptor>(self);
+  (void)GetSelfData<urge::GPURenderPipelineDescriptor>(self);
 
   if (argc == 1) {
     // set_multisample(count)
     uint32_t count;
     ParseArgs(argc, argv, "u", &count);
+    auto* self_obj = GetSelfData<urge::GPURenderPipelineDescriptor>(self);
 
     {
       self_obj->SetMultisample(count);
@@ -472,6 +460,7 @@ RB_FUNC(GPURenderPipelineDescriptor_SetMultisample) {
     // set_multisample(count, mask)
     uint32_t count, mask;
     ParseArgs(argc, argv, "uu", &count, &mask);
+    auto* self_obj = GetSelfData<urge::GPURenderPipelineDescriptor>(self);
 
     {
       self_obj->SetMultisample(count, mask);
@@ -483,6 +472,7 @@ RB_FUNC(GPURenderPipelineDescriptor_SetMultisample) {
     uint32_t count, mask;
     bool alpha_to_coverage;
     ParseArgs(argc, argv, "uub", &count, &mask, &alpha_to_coverage);
+    auto* self_obj = GetSelfData<urge::GPURenderPipelineDescriptor>(self);
 
     {
       self_obj->SetMultisample(count, mask, alpha_to_coverage);

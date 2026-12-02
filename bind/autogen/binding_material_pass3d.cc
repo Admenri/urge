@@ -44,11 +44,7 @@ RB_FUNC(MaterialPass3D_GetTag) {
     result = new std::string(self_obj->GetTag());
   }
 
-  VALUE value = rb_enc_str_new(
-      result->data(), static_cast<long>(result->size()),
-      rb_utf8_encoding());
-  delete result;
-  return value;
+  return WrapOwnedString(result, false);
 }
 
 RB_FUNC(MaterialPass3D_GetVertexEntry) {
@@ -61,25 +57,20 @@ RB_FUNC(MaterialPass3D_GetVertexEntry) {
     result = new std::string(self_obj->GetVertexEntry());
   }
 
-  VALUE value = rb_enc_str_new(
-      result->data(), static_cast<long>(result->size()),
-      rb_utf8_encoding());
-  delete result;
-  return value;
+  return WrapOwnedString(result, false);
 }
 
 RB_FUNC(MaterialPass3D_SetVertexEntry) {
-  auto* self_obj = GetSelfData<urge::MaterialPass3D>(self);
+  (void)GetSelfData<urge::MaterialPass3D>(self);
 
   CheckArgc(argc, 1);
   VALUE value_val;
-  const char* value_data;
-  size_t value_size;
   ParseArgs(argc, argv, "o", &value_val);
-  CheckString(value_val, &value_data, &value_size);
+  value_val = rb_obj_as_string(value_val);
+  auto* self_obj = GetSelfData<urge::MaterialPass3D>(self);
 
   {
-    self_obj->SetVertexEntry(std::string(value_data, value_size));
+    self_obj->SetVertexEntry(CopyRubyString(value_val));
   }
 
   return Qnil;
@@ -95,25 +86,20 @@ RB_FUNC(MaterialPass3D_GetFragmentEntry) {
     result = new std::string(self_obj->GetFragmentEntry());
   }
 
-  VALUE value = rb_enc_str_new(
-      result->data(), static_cast<long>(result->size()),
-      rb_utf8_encoding());
-  delete result;
-  return value;
+  return WrapOwnedString(result, false);
 }
 
 RB_FUNC(MaterialPass3D_SetFragmentEntry) {
-  auto* self_obj = GetSelfData<urge::MaterialPass3D>(self);
+  (void)GetSelfData<urge::MaterialPass3D>(self);
 
   CheckArgc(argc, 1);
   VALUE value_val;
-  const char* value_data;
-  size_t value_size;
   ParseArgs(argc, argv, "o", &value_val);
-  CheckString(value_val, &value_data, &value_size);
+  value_val = rb_obj_as_string(value_val);
+  auto* self_obj = GetSelfData<urge::MaterialPass3D>(self);
 
   {
-    self_obj->SetFragmentEntry(std::string(value_data, value_size));
+    self_obj->SetFragmentEntry(CopyRubyString(value_val));
   }
 
   return Qnil;
@@ -129,25 +115,20 @@ RB_FUNC(MaterialPass3D_GetBlend) {
     result = new std::string(self_obj->GetBlend());
   }
 
-  VALUE value = rb_enc_str_new(
-      result->data(), static_cast<long>(result->size()),
-      rb_utf8_encoding());
-  delete result;
-  return value;
+  return WrapOwnedString(result, false);
 }
 
 RB_FUNC(MaterialPass3D_SetBlend) {
-  auto* self_obj = GetSelfData<urge::MaterialPass3D>(self);
+  (void)GetSelfData<urge::MaterialPass3D>(self);
 
   CheckArgc(argc, 1);
   VALUE value_val;
-  const char* value_data;
-  size_t value_size;
   ParseArgs(argc, argv, "o", &value_val);
-  CheckString(value_val, &value_data, &value_size);
+  value_val = rb_obj_as_string(value_val);
+  auto* self_obj = GetSelfData<urge::MaterialPass3D>(self);
 
   {
-    self_obj->SetBlend(std::string(value_data, value_size));
+    self_obj->SetBlend(CopyRubyString(value_val));
   }
 
   return Qnil;
@@ -163,9 +144,7 @@ RB_FUNC(MaterialPass3D_GetParams) {
     result = new std::vector<float>(self_obj->GetParams());
   }
 
-  VALUE value = WrapVectorOf<float>(*result);
-  delete result;
-  return value;
+  return WrapOwnedVector(result);
 }
 
 RB_FUNC(MaterialPass3D_SetParams) {
@@ -220,10 +199,7 @@ RB_FUNC(MaterialPass3D_GetTextureSlot) {
       result->AddRef();
   }
 
-  VALUE value = WrapObject(result, kBitmapDataType);
-  if (result)
-    result->Release();
-  return value;
+  return WrapOwnedObject(result, kBitmapDataType);
 }
 
 RB_FUNC(MaterialPass3D_TextureSlotCount) {
@@ -240,48 +216,43 @@ RB_FUNC(MaterialPass3D_TextureSlotCount) {
 }
 
 RB_FUNC(MaterialPass3D_SetTexture) {
-  auto* self_obj = GetSelfData<urge::MaterialPass3D>(self);
+  (void)GetSelfData<urge::MaterialPass3D>(self);
 
   CheckArgc(argc, 2);
   VALUE name_val, texture_val;
-  const char* name_data;
-  size_t name_size;
   urge::Bitmap* texture;
   ParseArgs(argc, argv, "oo", &name_val, &texture_val);
-  CheckString(name_val, &name_data, &name_size);
+  name_val = rb_obj_as_string(name_val);
   texture = CheckMaybeObject<urge::Bitmap>(texture_val, kBitmapDataType);
+  auto* self_obj = GetSelfData<urge::MaterialPass3D>(self);
 
   {
-    self_obj->SetTexture(std::string(name_data, name_size), texture);
+    self_obj->SetTexture(CopyRubyString(name_val), texture);
   }
 
   return Qnil;
 }
 
 RB_FUNC(MaterialPass3D_GetTexture) {
-  auto* self_obj = GetSelfData<urge::MaterialPass3D>(self);
+  (void)GetSelfData<urge::MaterialPass3D>(self);
 
   CheckArgc(argc, 1);
   VALUE name_val;
-  const char* name_data;
-  size_t name_size;
   ParseArgs(argc, argv, "o", &name_val);
-  CheckString(name_val, &name_data, &name_size);
+  name_val = rb_obj_as_string(name_val);
+  auto* self_obj = GetSelfData<urge::MaterialPass3D>(self);
 
   urge::Bitmap* result = nullptr;
 
   {
     urge::RefPtr<urge::Bitmap> value = self_obj->GetTexture(
-        std::string(name_data, name_size));
+        CopyRubyString(name_val));
     result = value.get();
     if (result)
       result->AddRef();
   }
 
-  VALUE value = WrapObject(result, kBitmapDataType);
-  if (result)
-    result->Release();
-  return value;
+  return WrapOwnedObject(result, kBitmapDataType);
 }
 
 RB_FUNC(MaterialPass3D_SetUniformSlot) {
@@ -316,24 +287,21 @@ RB_FUNC(MaterialPass3D_GetUniformSlot) {
     result = new std::vector<float>(self_obj->GetUniformSlot(slot));
   }
 
-  VALUE value = WrapVectorOf<float>(*result);
-  delete result;
-  return value;
+  return WrapOwnedVector(result);
 }
 
 RB_FUNC(MaterialPass3D_SetUniform) {
-  auto* self_obj = GetSelfData<urge::MaterialPass3D>(self);
+  (void)GetSelfData<urge::MaterialPass3D>(self);
 
   CheckArgc(argc, 2);
   VALUE name_val, values_val;
-  const char* name_data;
-  size_t name_size;
   ParseArgs(argc, argv, "oo", &name_val, &values_val);
-  CheckString(name_val, &name_data, &name_size);
+  name_val = rb_obj_as_string(name_val);
   CheckVectorOf<float>(values_val);
+  auto* self_obj = GetSelfData<urge::MaterialPass3D>(self);
 
   {
-    self_obj->SetUniform(std::string(name_data, name_size),
+    self_obj->SetUniform(CopyRubyString(name_val),
         TakeVectorOf<float>(values_val));
   }
 
@@ -341,25 +309,22 @@ RB_FUNC(MaterialPass3D_SetUniform) {
 }
 
 RB_FUNC(MaterialPass3D_GetUniform) {
-  auto* self_obj = GetSelfData<urge::MaterialPass3D>(self);
+  (void)GetSelfData<urge::MaterialPass3D>(self);
 
   CheckArgc(argc, 1);
   VALUE name_val;
-  const char* name_data;
-  size_t name_size;
   ParseArgs(argc, argv, "o", &name_val);
-  CheckString(name_val, &name_data, &name_size);
+  name_val = rb_obj_as_string(name_val);
+  auto* self_obj = GetSelfData<urge::MaterialPass3D>(self);
 
   std::vector<float>* result = nullptr;
 
   {
     result = new std::vector<float>(
-        self_obj->GetUniform(std::string(name_data, name_size)));
+        self_obj->GetUniform(CopyRubyString(name_val)));
   }
 
-  VALUE value = WrapVectorOf<float>(*result);
-  delete result;
-  return value;
+  return WrapOwnedVector(result);
 }
 
 RB_FUNC(MaterialPass3D_UniformSlotCount) {
@@ -385,9 +350,7 @@ RB_FUNC(MaterialPass3D_SlotNames) {
     result = new std::vector<std::string>(self_obj->SlotNames());
   }
 
-  VALUE value = WrapVectorOf<std::string>(*result);
-  delete result;
-  return value;
+  return WrapOwnedVector(result);
 }
 
 // Attribute: tag_id (int32_t)

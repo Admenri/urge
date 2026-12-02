@@ -29,6 +29,7 @@
 #include "core/canvas/image.h"
 #include "core/common/definition.h"
 #include "core/common/disposable.h"
+#include "core/common/native_memory_usage.h"
 #include "core/common/utility.h"
 #include "core/font/font.h"
 #include "core/font/font_renderer.h"
@@ -178,6 +179,9 @@ class Bitmap : public Disposable {
 
   glm::ivec2 size() const { return size_; }
 
+  // Owned texture payload and CPU readback capacity for native GC accounting.
+  std::uint64_t OwnedResourceBytes() const;
+
   wgpu::Texture texture() {
     AcquireHandle();
     return texture_;
@@ -234,6 +238,7 @@ class Bitmap : public Disposable {
   std::uint64_t probe_serial_ = 0;
   bool read_snapshot_ = false;
   std::vector<std::uint8_t> read_pixels_;
+  NativeMemoryUsage memory_usage_;
 };
 
 }

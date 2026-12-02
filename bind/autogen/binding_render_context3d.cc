@@ -56,10 +56,7 @@ RB_FUNC(RenderContext3D_GetTarget) {
       result->AddRef();
   }
 
-  VALUE value = WrapObject(result, kRenderTarget3DDataType);
-  if (result)
-    result->Release();
-  return value;
+  return WrapOwnedObject(result, kRenderTarget3DDataType);
 }
 
 RB_FUNC(RenderContext3D_GetCamera) {
@@ -75,10 +72,7 @@ RB_FUNC(RenderContext3D_GetCamera) {
       result->AddRef();
   }
 
-  VALUE value = WrapObject(result, kCamera3DDataType);
-  if (result)
-    result->Release();
-  return value;
+  return WrapOwnedObject(result, kCamera3DDataType);
 }
 
 RB_FUNC(RenderContext3D_GetQueue) {
@@ -94,10 +88,7 @@ RB_FUNC(RenderContext3D_GetQueue) {
       result->AddRef();
   }
 
-  VALUE value = WrapObject(result, kRenderQueue3DDataType);
-  if (result)
-    result->Release();
-  return value;
+  return WrapOwnedObject(result, kRenderQueue3DDataType);
 }
 
 RB_FUNC(RenderContext3D_GetAmbient) {
@@ -113,10 +104,7 @@ RB_FUNC(RenderContext3D_GetAmbient) {
       result->AddRef();
   }
 
-  VALUE value = WrapObject(result, kColorDataType);
-  if (result)
-    result->Release();
-  return value;
+  return WrapOwnedObject(result, kColorDataType);
 }
 
 RB_FUNC(RenderContext3D_SetAmbient) {
@@ -152,7 +140,7 @@ RB_FUNC(RenderContext3D_SetViewProjection) {
 }
 
 RB_FUNC(RenderContext3D_BeginPass) {
-  auto* self_obj = GetSelfData<urge::RenderContext3D>(self);
+  (void)GetSelfData<urge::RenderContext3D>(self);
 
   if (argc == 1) {
     // begin_pass(target)
@@ -161,6 +149,7 @@ RB_FUNC(RenderContext3D_BeginPass) {
     urge::RenderTarget3D* target;
     ParseArgs(argc, argv, "o", &target_val);
     target = CheckObject<urge::RenderTarget3D>(target_val, kRenderTarget3DDataType);
+    auto* self_obj = GetSelfData<urge::RenderContext3D>(self);
 
     {
       self_obj->BeginPass(exception_state, target);
@@ -177,6 +166,7 @@ RB_FUNC(RenderContext3D_BeginPass) {
     ParseArgs(argc, argv, "oo", &target_val, &clear_val);
     target = CheckObject<urge::RenderTarget3D>(target_val, kRenderTarget3DDataType);
     clear = CheckMaybeObject<urge::Color>(clear_val, kColorDataType);
+    auto* self_obj = GetSelfData<urge::RenderContext3D>(self);
 
     {
       self_obj->BeginPass(exception_state, target, clear);
@@ -194,6 +184,7 @@ RB_FUNC(RenderContext3D_BeginPass) {
     ParseArgs(argc, argv, "oob", &target_val, &clear_val, &clear_depth);
     target = CheckObject<urge::RenderTarget3D>(target_val, kRenderTarget3DDataType);
     clear = CheckMaybeObject<urge::Color>(clear_val, kColorDataType);
+    auto* self_obj = GetSelfData<urge::RenderContext3D>(self);
 
     {
       self_obj->BeginPass(exception_state, target, clear, clear_depth);
@@ -230,10 +221,7 @@ RB_FUNC(RenderContext3D_GetPass) {
       result->AddRef();
   }
 
-  VALUE value = WrapObject(result, kGPURenderPassEncoderDataType);
-  if (result)
-    result->Release();
-  return value;
+  return WrapOwnedObject(result, kGPURenderPassEncoderDataType);
 }
 
 RB_FUNC(RenderContext3D_DrawFilter) {

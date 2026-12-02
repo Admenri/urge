@@ -85,18 +85,23 @@ def wgpu_values() -> dict[tuple[str, str], int]:
     }
 
 
+def wgpu_member(constant: dict) -> tuple[str, str]:
+    if constant["name"] == "TEXTURE_TRANSIENT_ATTACHMENT":
+        if constant["value"] == "detail::TransientAttachmentUsage<wgpu::TextureUsage>()":
+            return "TextureUsage", "TransientAttachment"
+    match = re.fullmatch(r"static_cast<uint32_t>\(wgpu::(\w+)::(\w+)\)", constant["value"])
+    if not match:
+        raise AssertionError("GPU constant is not backed by WebGPU: " + repr(constant))
+    kind, member = match.groups()
+    if re.match(r"e\d", member):
+        member = member[1:]  # C++ e2D / C 2D
+    return kind, member
+
+
 def gpu_expectations(entry: dict) -> dict[str, int]:
     values = wgpu_values()
-    result = {}
-    for constant in entry["constants"]:
-        match = re.fullmatch(r"static_cast<uint32_t>\(wgpu::(\w+)::(\w+)\)", constant["value"])
-        if not match:
-            raise AssertionError("GPU constant is not backed by WebGPU: " + repr(constant))
-        kind, member = match.groups()
-        if re.match(r"e\d", member):
-            member = member[1:]  # C++ e2D / C 2D
-        result[constant["name"]] = values[kind, member]
-    return result
+    return {constant["name"]: values[wgpu_member(constant)]
+            for constant in entry["constants"]}
 
 
 def ruby_checks(document: dict) -> str:
@@ -275,9 +280,7 @@ class ProjectConstantTests(unittest.TestCase):
         values = wgpu_values()
         mirrored = {}
         for constant in gpu["constants"]:
-            kind, member = re.search(r"wgpu::(\w+)::(\w+)", constant["value"]).groups()
-            if re.match(r"e\d", member):
-                member = member[1:]
+            kind, member = wgpu_member(constant)
             mirrored.setdefault(kind, set()).add(member)
         # MAP_READ / MAP_WRITE already serve both map mode and buffer usage.
         mirrored["BufferUsage"].update(("MapRead", "MapWrite"))
@@ -290,6 +293,11 @@ class ProjectConstantTests(unittest.TestCase):
         expected = gpu_expectations(gpu)
         self.assertEqual(expected["TEXTURE_COPY_SRC"], 1)
         self.assertEqual(expected["TEXTURE_COPY_DST"], 2)
+        self.assertEqual(expected["TEXTURE_TRANSIENT_ATTACHMENT"],
+                         values["TextureUsage", "TransientAttachment"])
+        emitted = "\n".join(GLUE["emit_constants"]("GPU", gpu, "mod"))
+        self.assertIn('if (urge::GPU::TextureTransientAttachment != 0)\n'
+                      '    rb_const_set(mod, rb_intern("TEXTURE_TRANSIENT_ATTACHMENT"),', emitted)
         self.assertEqual(expected["MAP_READ"], values["BufferUsage", "MapRead"])
         self.assertEqual(expected["MAP_WRITE"], values["BufferUsage", "MapWrite"])
         # Historical naming includes the dimension digit before D and CCW/CW.

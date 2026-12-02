@@ -36,6 +36,7 @@ namespace binding {
 RB_DEF_TYPE(Camera);
 
 RB_FUNC(Camera_initialize) {
+  CheckInitializer(self, kCameraDataType);
 
   urge::Camera* result = nullptr;
 
@@ -46,10 +47,7 @@ RB_FUNC(Camera_initialize) {
       result->AddRef();
   }
 
-  VALUE object = SetupSelfData(self, result);
-  if (result)
-    result->Release();
-  return object;
+  return AttachOwnedObject(self, result, kCameraDataType);
 }
 
 RB_FUNC(Camera_ViewProjection) {
@@ -65,9 +63,7 @@ RB_FUNC(Camera_ViewProjection) {
     result = new std::vector<float>(self_obj->ViewProjection(width, height));
   }
 
-  VALUE value = WrapVectorOf<float>(*result);
-  delete result;
-  return value;
+  return WrapOwnedVector(result);
 }
 
 // Attribute: position (MaybePtr<Vector3>)

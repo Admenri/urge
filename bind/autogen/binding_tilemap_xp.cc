@@ -93,6 +93,7 @@ RB_FUNC(TilemapXP_Autotiles) {
 RB_DEF_TYPE_INHERIT(TilemapXP, Node);
 
 RB_FUNC(TilemapXP_initialize) {
+  CheckInitializer(self, kTilemapXPDataType);
   if (argc == 0) {
     // initialize()
 
@@ -105,10 +106,7 @@ RB_FUNC(TilemapXP_initialize) {
         result->AddRef();
     }
 
-    VALUE object = SetupSelfData(self, result);
-    if (result)
-      result->Release();
-    return object;
+    return AttachOwnedObject(self, result, kTilemapXPDataType);
   } else if (argc == 1) {
     // initialize(viewport)
     VALUE viewport_val;
@@ -126,10 +124,7 @@ RB_FUNC(TilemapXP_initialize) {
         result->AddRef();
     }
 
-    VALUE object = SetupSelfData(self, result);
-    if (result)
-      result->Release();
-    return object;
+    return AttachOwnedObject(self, result, kTilemapXPDataType);
   } else if (argc == 2) {
     // initialize(viewport, tilesize)
     VALUE viewport_val;
@@ -148,10 +143,7 @@ RB_FUNC(TilemapXP_initialize) {
         result->AddRef();
     }
 
-    VALUE object = SetupSelfData(self, result);
-    if (result)
-      result->Release();
-    return object;
+    return AttachOwnedObject(self, result, kTilemapXPDataType);
   } else {
     ArgcError(argc);
   }
@@ -197,10 +189,7 @@ RB_FUNC(TilemapXP_GetTileset) {
       result->AddRef();
   }
 
-  VALUE value = WrapObject(result, kBitmapDataType);
-  if (result)
-    result->Release();
-  return value;
+  return WrapOwnedObject(result, kBitmapDataType);
 }
 
 RB_FUNC(TilemapXP_SetAutotile) {
@@ -236,10 +225,7 @@ RB_FUNC(TilemapXP_GetAutotile) {
       result->AddRef();
   }
 
-  VALUE value = WrapObject(result, kBitmapDataType);
-  if (result)
-    result->Release();
-  return value;
+  return WrapOwnedObject(result, kBitmapDataType);
 }
 
 // Attribute: viewport (MaybePtr<Viewport>)

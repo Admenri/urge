@@ -134,7 +134,7 @@ class AttributeGenerationTests(unittest.TestCase):
         self.assertIn("uint8_t value = CheckInteger<uint8_t>(value_arg);", text)
         self.assertIn("Attr_Narrow(exception_state, value)", text)
         self.assertIn("Attr_Mask(exception_state)", text)
-        self.assertIn("rb_ascii8bit_encoding()", text)
+        self.assertIn("return WrapOwnedString(result, true);", text)
 
     def test_binary_returns_per_overload_default_arity_and_receiver(self) -> None:
         entry = parse_body('''public:
@@ -145,11 +145,10 @@ class AttributeGenerationTests(unittest.TestCase):
           URGE_BINDING() std::string Text();
         ''')
         text = emitted(entry)
-        self.assertEqual(text.count("rb_ascii8bit_encoding()"), 4)
-        self.assertEqual(text.count("rb_utf8_encoding()"), 2)
-        self.assertIn("result->data(), static_cast<long>(result->size())", text)
+        self.assertEqual(text.count("return WrapOwnedString(result, true);"), 4)
+        self.assertEqual(text.count("return WrapOwnedString(result, false);"), 2)
         module = "\n".join(GLUE["emit_module_method"]("Input", [entry["instance_methods"][0]]))
-        self.assertEqual(module.count("rb_ascii8bit_encoding()"), 2)
+        self.assertEqual(module.count("return WrapOwnedString(result, true);"), 2)
         with self.assertRaisesRegex(ValueError, "std::string return"):
             parse_body("public: URGE_BINDING(Binary: true) uint64_t Read();")
         with self.assertRaisesRegex(ValueError, "std::string return"):
@@ -161,8 +160,8 @@ class AttributeGenerationTests(unittest.TestCase):
           URGE_BINDING(Binary: true) static std::string StaticRead(URGE_EXCEPT);
           URGE_BINDING() std::string Plain();
         ''')
-        cleanup = (r"if \(exception_state\.HadException\(\)\) \{\s*"
-                   r"delete result;\s*result = nullptr;\s*\}\s*"
+        cleanup = (r"if \(exception_state\.HadException\(\)\)\s*"
+                   r"delete result;\s*"
                    r"RaiseException\(exception_state\);")
         text = emitted(entry)
         self.assertEqual(len(re.findall(cleanup, text)), 3)
@@ -170,7 +169,33 @@ class AttributeGenerationTests(unittest.TestCase):
         self.assertEqual(len(re.findall(cleanup, module)), 2)
         plain = "\n".join(GLUE["emit_method"](entry, [entry["instance_methods"][1]], False))
         self.assertNotIn("exception_state", plain)
-        self.assertIn("delete result;", plain)  # normal conversion cleanup remains
+        self.assertIn("return WrapOwnedString(result, false);", plain)
+
+    def test_receiver_and_object_are_revalidated_after_string_coercion(self) -> None:
+        entry = parse_body('''public:
+          URGE_BINDING() void Write(RefPtr<Rect> area, std::string first,
+                                    std::string second);
+        ''')
+        text = emitted(entry)
+        ordered = (
+            "(void)GetSelfData<urge::Fixture>(self);",
+            "(void)CheckObject<urge::Rect>(area_val, kRectDataType);",
+            "first_val = rb_obj_as_string(first_val);",
+            "second_val = rb_obj_as_string(second_val);",
+            "auto* self_obj = GetSelfData<urge::Fixture>(self);",
+            "area = CheckObject<urge::Rect>(area_val, kRectDataType);",
+            "CopyRubyString(first_val)",
+            "CopyRubyString(second_val)",
+        )
+        positions = [text.index(marker) for marker in ordered]
+        self.assertEqual(positions, sorted(positions))
+
+    def test_bitmap_text_size_has_legacy_arity_check_before_receiver(self) -> None:
+        entry = parse_body("public: URGE_BINDING() RefPtr<Rect> TextSize(std::string text);")
+        entry["cpp_name"] = "Bitmap"
+        text = "\n".join(GLUE["emit_method"](entry, entry["instance_methods"], False))
+        self.assertLess(text.index("CheckArgc(argc, 1);"),
+                        text.index("(void)GetSelfData<urge::Bitmap>(self);"))
 
     def test_regeneration_restores_typed_getter_and_preserves_handwritten_blocks(self) -> None:
         entry = parse_body('''public:
@@ -197,7 +222,7 @@ class AttributeGenerationTests(unittest.TestCase):
             GLUE["generate_cc"](model, entry, str(path))
             restored = path.read_text(encoding="utf-8")
             self.assertIn("_INT_TYPED_GET(Fixture, urge::Fixture, Usage, uint64_t)", restored)
-            self.assertIn("rb_ascii8bit_encoding()", restored)
+            self.assertIn("return WrapOwnedString(result, true);", restored)
             self.assertNotIn("Fixture_UsageEqual", restored)
             self.assertIn("// retain custom glue", restored)
 

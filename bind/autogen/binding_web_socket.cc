@@ -34,52 +34,42 @@ namespace binding {
 RB_DEF_TYPE(WebSocket);
 
 RB_FUNC(WebSocket_initialize) {
+  CheckInitializer(self, kWebSocketDataType);
   if (argc == 1) {
     // initialize(url)
     VALUE url_val;
-    const char* url_data;
-    size_t url_size;
     ParseArgs(argc, argv, "o", &url_val);
-    CheckString(url_val, &url_data, &url_size);
+    url_val = rb_obj_as_string(url_val);
 
     urge::WebSocket* result = nullptr;
 
     {
       urge::RefPtr<urge::WebSocket> value = urge::MakeRefCounted<urge::WebSocket>(
-          std::string(url_data, url_size));
+          CopyRubyString(url_val));
       result = value.get();
       if (result)
         result->AddRef();
     }
 
-    VALUE object = SetupSelfData(self, result);
-    if (result)
-      result->Release();
-    return object;
+    return AttachOwnedObject(self, result, kWebSocketDataType);
   } else if (argc == 2) {
     // initialize(url, protocols)
     VALUE url_val, protocols_val;
-    const char* url_data;
-    size_t url_size;
     ParseArgs(argc, argv, "oo", &url_val, &protocols_val);
-    CheckString(url_val, &url_data, &url_size);
+    url_val = rb_obj_as_string(url_val);
     CheckVectorOf<std::string>(protocols_val);
 
     urge::WebSocket* result = nullptr;
 
     {
       urge::RefPtr<urge::WebSocket> value = urge::MakeRefCounted<urge::WebSocket>(
-          std::string(url_data, url_size),
-          TakeVectorOf<std::string>(protocols_val));
+          CopyRubyString(url_val), TakeVectorOf<std::string>(protocols_val));
       result = value.get();
       if (result)
         result->AddRef();
     }
 
-    VALUE object = SetupSelfData(self, result);
-    if (result)
-      result->Release();
-    return object;
+    return AttachOwnedObject(self, result, kWebSocketDataType);
   } else {
     ArgcError(argc);
   }
@@ -95,11 +85,7 @@ RB_FUNC(WebSocket_GetUrl) {
     result = new std::string(self_obj->GetUrl());
   }
 
-  VALUE value = rb_enc_str_new(
-      result->data(), static_cast<long>(result->size()),
-      rb_utf8_encoding());
-  delete result;
-  return value;
+  return WrapOwnedString(result, false);
 }
 
 RB_FUNC(WebSocket_GetReadyState) {
@@ -125,11 +111,7 @@ RB_FUNC(WebSocket_GetError) {
     result = new std::string(self_obj->GetError());
   }
 
-  VALUE value = rb_enc_str_new(
-      result->data(), static_cast<long>(result->size()),
-      rb_utf8_encoding());
-  delete result;
-  return value;
+  return WrapOwnedString(result, false);
 }
 
 RB_FUNC(WebSocket_GetDropped) {
@@ -146,27 +128,27 @@ RB_FUNC(WebSocket_GetDropped) {
 }
 
 RB_FUNC(WebSocket_Send) {
-  auto* self_obj = GetSelfData<urge::WebSocket>(self);
+  (void)GetSelfData<urge::WebSocket>(self);
 
   CheckArgc(argc, 1);
   VALUE data_val;
-  const char* data_data;
-  size_t data_size;
   ParseArgs(argc, argv, "o", &data_val);
-  CheckString(data_val, &data_data, &data_size);
+  data_val = rb_obj_as_string(data_val);
+  auto* self_obj = GetSelfData<urge::WebSocket>(self);
 
   {
-    self_obj->Send(std::string(data_data, data_size));
+    self_obj->Send(CopyRubyString(data_val));
   }
 
   return Qnil;
 }
 
 RB_FUNC(WebSocket_SendPing) {
-  auto* self_obj = GetSelfData<urge::WebSocket>(self);
+  (void)GetSelfData<urge::WebSocket>(self);
 
   if (argc == 0) {
     // send_ping()
+    auto* self_obj = GetSelfData<urge::WebSocket>(self);
     {
       self_obj->SendPing();
     }
@@ -175,13 +157,12 @@ RB_FUNC(WebSocket_SendPing) {
   } else if (argc == 1) {
     // send_ping(data)
     VALUE data_val;
-    const char* data_data;
-    size_t data_size;
     ParseArgs(argc, argv, "o", &data_val);
-    CheckString(data_val, &data_data, &data_size);
+    data_val = rb_obj_as_string(data_val);
+    auto* self_obj = GetSelfData<urge::WebSocket>(self);
 
     {
-      self_obj->SendPing(std::string(data_data, data_size));
+      self_obj->SendPing(CopyRubyString(data_val));
     }
 
     return Qnil;
@@ -191,10 +172,11 @@ RB_FUNC(WebSocket_SendPing) {
 }
 
 RB_FUNC(WebSocket_Close) {
-  auto* self_obj = GetSelfData<urge::WebSocket>(self);
+  (void)GetSelfData<urge::WebSocket>(self);
 
   if (argc == 0) {
     // close()
+    auto* self_obj = GetSelfData<urge::WebSocket>(self);
     {
       self_obj->Close();
     }
@@ -204,6 +186,7 @@ RB_FUNC(WebSocket_Close) {
     // close(code)
     int code;
     ParseArgs(argc, argv, "i", &code);
+    auto* self_obj = GetSelfData<urge::WebSocket>(self);
 
     {
       self_obj->Close(code);
@@ -214,13 +197,12 @@ RB_FUNC(WebSocket_Close) {
     // close(code, reason)
     int code;
     VALUE reason_val;
-    const char* reason_data;
-    size_t reason_size;
     ParseArgs(argc, argv, "io", &code, &reason_val);
-    CheckString(reason_val, &reason_data, &reason_size);
+    reason_val = rb_obj_as_string(reason_val);
+    auto* self_obj = GetSelfData<urge::WebSocket>(self);
 
     {
-      self_obj->Close(code, std::string(reason_data, reason_size));
+      self_obj->Close(code, CopyRubyString(reason_val));
     }
 
     return Qnil;
@@ -242,10 +224,7 @@ RB_FUNC(WebSocket_NextEvent) {
       result->AddRef();
   }
 
-  VALUE value = WrapObject(result, kNetworkEventDataType);
-  if (result)
-    result->Release();
-  return value;
+  return WrapOwnedObject(result, kNetworkEventDataType);
 }
 
 RB_FUNC(WebSocket_GetPending) {

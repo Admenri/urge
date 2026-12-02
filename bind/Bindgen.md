@@ -253,7 +253,7 @@ IR，例如 `Node()`、`Image(SDL_Surface*)`、`Vector2/3/4(glm::vec*)`）。
 
 ## 数据类型与分配器（重要）
 
-`RB_DEF_TYPE(Klass)` 生成 `kKlassDataType`（`RB_DATATYPE(Klass, #Klass, ReleaseDataType<urge::Klass>)`），
+`RB_DEF_TYPE(Klass)` 为 `NativeWrapper` 生成 `kKlassDataType`，包含释放、大小统计和压缩更新回调，
 头文件里用 `RB_DECL_TYPE(Klass)` 声明。每个类在 `rb_define_class` 之后**必须**调用：
 
 ```cpp
@@ -261,11 +261,11 @@ rb_define_alloc_func(klass, ClassAllocate<&kKlassDataType>);
 ```
 
 即使 Ruby 侧存在父类，也必须为每个类单独注册自己的分配器：`ClassAllocate<&kParentDataType>`
-分配出的对象在 `GetObject<Child>` / `WrapObject` / `_load`（内部走
+分配出的对象在 `CheckObject<Child>` / `WrapOwnedObject` / `_load`（内部走
 `rb_check_typeddata(v, &kChildDataType)`）时会被判定为 "wrong argument type"；`_load` 用
 `rb_obj_alloc(self)`，类缺少分配器时 Marshal 反序列化必然失败。
 
-`WrapObject` 通过 `type.wrap_struct_name` 反查 `rb_const_get(rb_cObject, ...)`，因此
+`WrapOwnedObject` 在弱缓存未命中时通过 `type.wrap_struct_name` 反查 `rb_const_get(rb_cObject, ...)`，因此
 **Ruby 类名必须与 C++ 类名一致**并注册在顶层。
 
 模块（`Graphics`/`Input`）没有 C++ 实体，其头文件**不**声明 `RB_DECL_TYPE`。
@@ -426,7 +426,7 @@ A 和 B 说明这条规则和 try/catch 无关：**帧里只要有待析构的�
 
 | C++ 类型 | 阶段 1/3 持有 | 阶段 2 还原 |
 | --- | --- | --- |
-| `std::string` | `const char*` + `size_t`（`CheckString`） | `std::string(data, size)` |
+| `std::string` | 用 `rb_obj_as_string` 转换后的 Ruby `VALUE` | `CopyRubyString(value)` |
 | `RefPtr<T>` | `T*`（`CheckObject`），返回值额外持一个守卫引用 | `RefPtr<T>(ptr)` 隐式 AddRef |
 | `std::vector<T>` | 原始 `VALUE`（`CheckVectorOf` 先验一遍） | `TakeVectorOf<T>(value)` |
 | 标量 / `void` / `const char*` | 同名标量 | 直接传 |
@@ -435,6 +435,8 @@ D/E/F 说明 raise 可以在这个帧里 try 的前后，所以**三段同处一
 两个函数。阶段 2 反而可以持有任意 C++ 对象：它在真正的 EH 区里，析构正常跑。
 
 一句话契约：**阶段 2 里不允许出现任何会 raise 或 longjmp 的调用**。
+按既有次序校验 receiver 和对象参数。参数转换可能调用 Ruby，经过这种转换的原生对象在
+原生调用前重新获取。字符串转换保留 Ruby `VALUE`，进入原生调用前才复制字节。
 
 #### 拥有型返回值怎么过界
 
@@ -447,14 +449,18 @@ D/E/F 说明 raise 可以在这个帧里 try 的前后，所以**三段同处一
     result = new std::string(self_obj->Name());
   } CPP_END;
 
-  VALUE value = rb_enc_str_new(result->data(), static_cast<long>(result->size()),
-                               rb_utf8_encoding());
-  delete result;                    // 转换 raise 时泄漏，只可能是 NoMemoryError
-  return value;
+  return WrapOwnedString(result, false);  // rb_ensure 保证释放结果箱
 ```
 
 `RefPtr<T>` 不需要箱子：槽里放 `T*`，阶段 2 末尾 `AddRef` 一次当守卫引用，阶段 3 在
-`WrapObject` 之后 `Release` 掉它。
+`WrapOwnedObject` 中交接。异常时 `rb_ensure` 释放守卫引用；普通构造器使用
+`AttachOwnedObject`，在新数据成功安装后释放旧引用。Ruby 包装独占记录，原生
+对象只反向缓存该记录的地址；释放时只清除自己的缓存，压缩时更新记录里的 `VALUE`。
+
+`dsize` 用于报告包装和资源的可见大小。Bitmap、Image、Table 的分配压力由底层资源的
+`NativeMemoryUsage` 记录，原生引用在包装对象之后存活时也继续计入。显式释放和容量变化
+更新同一份记录。Ruby 线程在包装交接、相关变更调用和帧边界同步差额给 CRuby，原生
+析构函数和工作线程只维护字节计数。
 
 #### 遗留的 `EXC_BEGIN`/`EXC_END`
 
@@ -641,6 +647,8 @@ unsigned 明确拒绝负数（含负浮点输入），不使用 `NUM2ULL` 的负
   （每次读取新建包装对象，因为引擎可能换一个指针出来）
 - 否则 → `BINDING_ATTR_OBJECT_REF`（包装对象缓存在 `@_<name>` 实例变量里，重复读取
   返回同一个 Ruby 对象，`equal?` 成立）
+- Window 的 `viewport`、`windowskin` 和 `contents` 缓存在原生包装记录里，由 GC 回调
+  追踪。释放会清空该记录中的缓存，重新初始化会装入新记录。
 
 urge 中可 Marshal 的是 `Color`、`Rect`、`Tone`、`Table`；因此 `Sprite#src_rect`、
 `Sprite#color`、`Sprite#tone`、`Plane#color`、`Plane#tone`、`Viewport#rect`、

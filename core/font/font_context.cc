@@ -478,7 +478,9 @@ void FontContext::LoadFontDirectory(URGE_EXCEPT, const std::string& directory) {
     entry.data.size = size;
     entry.data.data = memory;
 
-    entries_[ToLower(file)] = std::move(entry);
+    auto& stored = entries_[ToLower(file)];
+    SDL_free(stored.data.data);
+    stored = std::move(entry);
     LOGGER_INFO("[Font] Loaded Font: {}", file);
   }
 }

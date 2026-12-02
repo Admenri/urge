@@ -96,8 +96,7 @@ class WebWebSocketImpl final : public WebSocketImpl {
     CheckTimeout();
     self.ready_state_ = ready_state_;
     self.dropped_ = dropped_;
-    if (!error_.empty())
-      self.error_ = error_;
+    self.error_ = error_;
   }
 
   void Swap() override {
@@ -107,29 +106,18 @@ class WebWebSocketImpl final : public WebSocketImpl {
       worker_queue_.pop_front();
     }
 
-    while (static_cast<int32_t>(main_queue_.size()) > max_events_) {
-      auto it = std::find_if(main_queue_.begin(), main_queue_.end(),
-                             [](const RefPtr<NetworkEvent>& event) {
-                               return event->type_ != NetworkEvent::Close &&
-                                      event->type_ != NetworkEvent::Error;
-                             });
-      if (it == main_queue_.end())
-        break;
-
-      main_queue_.erase(it);
-      ++dropped_;
-    }
+    LimitEvents(main_queue_, worker_queue_, max_events_, event_bytes_,
+                dropped_);
   }
 
-  void SetMaxEvents(int32_t max_events) override { max_events_ = max_events; }
+  void SetMaxEvents(int32_t max_events) override {
+    max_events_ = max_events;
+    LimitEvents(main_queue_, worker_queue_, max_events_, event_bytes_,
+                dropped_);
+  }
 
   RefPtr<NetworkEvent> NextEvent() override {
-    if (main_queue_.empty())
-      return nullptr;
-
-    auto event = std::move(main_queue_.front());
-    main_queue_.pop_front();
-    return event;
+    return PopEvent(main_queue_, event_bytes_);
   }
 
   int32_t Pending() override {
@@ -140,8 +128,21 @@ class WebWebSocketImpl final : public WebSocketImpl {
     if (ready_state_ != WebSocket::OpenState)
       return;
 
-    emscripten_websocket_send_binary(socket_, const_cast<char*>(data.data()),
-                                     static_cast<uint32_t>(data.size()));
+    size_t buffered = 0;
+    if (emscripten_websocket_get_buffered_amount(socket_, &buffered) !=
+        EMSCRIPTEN_RESULT_SUCCESS)
+      return;
+    if (buffered > kMaxQueuedSendBytes ||
+        data.size() > kMaxQueuedSendBytes - buffered) {
+      error_ = kSendBudgetError;
+      return;
+    }
+
+    if (emscripten_websocket_send_binary(
+            socket_, const_cast<char*>(data.data()),
+            static_cast<uint32_t>(data.size())) == EMSCRIPTEN_RESULT_SUCCESS &&
+        error_ == kSendBudgetError)
+      error_.clear();
   }
 
   void SendPing(const std::string& data) override {}
@@ -156,19 +157,13 @@ class WebWebSocketImpl final : public WebSocketImpl {
   }
 
   void Stop() {
-    if (socket_ < 0)
-      return;
-
     stopped_ = true;
-
-    emscripten_websocket_set_onopen_callback(socket_, nullptr, nullptr);
-    emscripten_websocket_set_onmessage_callback(socket_, nullptr, nullptr);
-    emscripten_websocket_set_onclose_callback(socket_, nullptr, nullptr);
-    emscripten_websocket_set_onerror_callback(socket_, nullptr, nullptr);
-
-    emscripten_websocket_close(socket_, 1000, "");
-    emscripten_websocket_delete(socket_);
-    socket_ = -1;
+    ready_state_ = WebSocket::ClosedState;
+    if (socket_ >= 0) {
+      emscripten_websocket_close(socket_, 1000, "");
+      emscripten_websocket_delete(socket_);
+      socket_ = -1;
+    }
   }
 
  private:
@@ -222,33 +217,46 @@ class WebWebSocketImpl final : public WebSocketImpl {
 
   void HandleOpen() {
     ready_state_ = WebSocket::OpenState;
-    worker_queue_.push_back(MakeEvent(NetworkEvent::Open));
+    PushEvent(MakeEvent(NetworkEvent::Open));
   }
 
   void HandleMessage(const EmscriptenWebSocketMessageEvent* event) {
     // Emscripten includes the terminating NUL in numBytes for text events.
     const auto size = event->isText && event->numBytes > 0 ? event->numBytes - 1
                                                            : event->numBytes;
+    if (size > kMaxMessageBytes) {
+      CountDropped(dropped_);
+      error_ = kReceiveBudgetError;
+      return;
+    }
     auto message = MakeEvent(NetworkEvent::Message);
     if (size > 0)
       message->data_.assign(reinterpret_cast<const char*>(event->data), size);
-    worker_queue_.push_back(std::move(message));
+    PushEvent(std::move(message));
   }
 
   void HandleClose(const EmscriptenWebSocketCloseEvent* event) {
     auto close = MakeEvent(NetworkEvent::Close);
     close->code_ = event->code;
     close->reason_ = event->reason;
-    worker_queue_.push_back(std::move(close));
-    ready_state_ = WebSocket::ClosedState;
+    PushEvent(std::move(close));
+    Stop();
   }
 
-  void HandleError() { Fail("the websocket reported an error"); }
+  void HandleError() {
+    if (ready_state_ != WebSocket::ClosedState)
+      Fail("the websocket reported an error");
+  }
+
+  void PushEvent(RefPtr<NetworkEvent> event) {
+    QueueEvent(main_queue_, worker_queue_, std::move(event), max_events_,
+               event_bytes_, dropped_);
+  }
 
   void Fail(const std::string& message) {
     auto event = MakeEvent(NetworkEvent::Error);
     event->message_ = message;
-    worker_queue_.push_back(std::move(event));
+    PushEvent(std::move(event));
     ready_state_ = WebSocket::ClosedState;
     error_ = message;
   }
@@ -265,8 +273,9 @@ class WebWebSocketImpl final : public WebSocketImpl {
   int32_t dropped_ = 0;
   int32_t max_events_ = 1024;
 
-  std::deque<RefPtr<NetworkEvent>> worker_queue_;
-  std::deque<RefPtr<NetworkEvent>> main_queue_;
+  EventQueue worker_queue_;
+  EventQueue main_queue_;
+  size_t event_bytes_ = 0;
 };
 
 class WebFetchImpl final : public FetchImpl {
@@ -283,8 +292,8 @@ class WebFetchImpl final : public FetchImpl {
         timeout_(timeout) {}
 
   ~WebFetchImpl() override {
-    if (fetch_)
-      emscripten_fetch_close(fetch_);
+    completed_ = true;
+    CloseHandle();
   }
 
   void Start() override {
@@ -293,6 +302,7 @@ class WebFetchImpl final : public FetchImpl {
 
     started_ = true;
 
+    std::vector<std::string> request_headers;
     for (const auto& line : headers_) {
       const auto colon = line.find(':');
       if (colon == std::string::npos)
@@ -304,46 +314,49 @@ class WebFetchImpl final : public FetchImpl {
       if (first != std::string::npos)
         value = value.substr(first);
 
-      request_headers_.push_back(std::move(key));
-      request_headers_.push_back(std::move(value));
+      request_headers.push_back(std::move(key));
+      request_headers.push_back(std::move(value));
     }
 
-    for (auto& header : request_headers_)
-      header_pointers_.push_back(header.c_str());
-    header_pointers_.push_back(nullptr);
+    std::vector<const char*> header_pointers;
+    for (auto& header : request_headers)
+      header_pointers.push_back(header.c_str());
+    header_pointers.push_back(nullptr);
+    std::vector<std::string>().swap(headers_);
 
     emscripten_fetch_attr_t attributes;
     emscripten_fetch_attr_init(&attributes);
     std::snprintf(attributes.requestMethod, sizeof(attributes.requestMethod),
                   "%s", method_.c_str());
-    attributes.attributes = EMSCRIPTEN_FETCH_LOAD_TO_MEMORY;
-    attributes.onsuccess = OnSuccess;
-    attributes.onerror = OnError;
+    // Use the HTTP transport directly so the SDK has a cancellable handle
+    // immediately, including when the game drops a request in the same tick.
+    attributes.attributes =
+        EMSCRIPTEN_FETCH_LOAD_TO_MEMORY | EMSCRIPTEN_FETCH_REPLACE;
+    attributes.onsuccess = OnResult;
+    attributes.onerror = OnResult;
     attributes.userData = this;
     attributes.timeoutMSecs = static_cast<uint32_t>(
         std::min<int64_t>(static_cast<int64_t>(timeout_) * 1000, UINT32_MAX));
     attributes.onprogress = OnProgress;
-    if (header_pointers_.size() > 1)
-      attributes.requestHeaders = header_pointers_.data();
+    if (header_pointers.size() > 1)
+      attributes.requestHeaders = header_pointers.data();
     if (!body_.empty()) {
       attributes.requestData = body_.data();
       attributes.requestDataSize = body_.size();
     }
 
     fetch_ = emscripten_fetch(&attributes, url_.c_str());
-    if (!fetch_)
-      Finish("the fetch could not be started", 0, std::string());
+    if (completed_)
+      CloseHandle();  // A start failure can call back inline.
+    else if (!fetch_)
+      Finish("the fetch could not be started", 0, {});
   }
 
   void Abort() override {
     if (completed_)
       return;
-    aborted_ = true;
     started_ = true;
-    if (fetch_)
-      emscripten_fetch_close(fetch_);
-    fetch_ = nullptr;
-    Finish("the request was aborted", 0, std::string());
+    Finish("the request was aborted", 0, {});
   }
 
   void Poll(Fetch& self) override {
@@ -352,13 +365,13 @@ class WebFetchImpl final : public FetchImpl {
     if (!done_)
       return;
 
-    self.body_ = body_result_;
+    self.body_ = std::move(body_result_);
     self.status_ = status_;
-    self.status_text_ = status_text_;
-    self.error_ = error_;
-    self.headers_ = headers_result_;
+    self.status_text_ = std::move(status_text_);
+    self.error_ = std::move(error_);
+    self.headers_ = std::move(headers_result_);
     self.done_ = true;
-    self.success_ = error_.empty() && status_ >= 200 && status_ < 300;
+    self.success_ = self.error_.empty() && status_ >= 200 && status_ < 300;
     self.progress_ = 1.0f;
 
     done_ = false;
@@ -367,42 +380,37 @@ class WebFetchImpl final : public FetchImpl {
  private:
   static void OnProgress(emscripten_fetch_t* fetch) {
     auto* self = static_cast<WebFetchImpl*>(fetch->userData);
-    if (!self->aborted_ && fetch->totalBytes > 0)
+    if (self->completed_)
+      return;
+    if (fetch->totalBytes > kMaxResponseBytes ||
+        fetch->dataOffset > kMaxResponseBytes ||
+        fetch->numBytes > kMaxResponseBytes - fetch->dataOffset) {
+      self->Finish(kResponseBudgetError, fetch->status, fetch->statusText);
+      return;
+    }
+    if (fetch->totalBytes > 0)
       self->progress_ =
           static_cast<float>(fetch->dataOffset + fetch->numBytes) /
           static_cast<float>(fetch->totalBytes);
   }
 
-  static void OnSuccess(emscripten_fetch_t* fetch) {
+  static void OnResult(emscripten_fetch_t* fetch) {
     auto* self = static_cast<WebFetchImpl*>(fetch->userData);
-    if (self->aborted_)
-      return;
-
-    self->HandleSuccess(fetch);
+    if (!self->completed_)
+      self->HandleResult(fetch);
   }
 
-  static void OnError(emscripten_fetch_t* fetch) {
-    auto* self = static_cast<WebFetchImpl*>(fetch->userData);
-    if (self->aborted_)
+  void HandleResult(emscripten_fetch_t* fetch) {
+    ParseHeaders(fetch);
+    if (fetch->numBytes > kMaxResponseBytes) {
+      Finish(kResponseBudgetError, fetch->status, fetch->statusText);
       return;
-
-    self->HandleError(fetch);
-  }
-
-  void HandleSuccess(emscripten_fetch_t* fetch) {
+    }
+    // Non-2xx HTTP responses still carry body and headers.
     if (fetch->numBytes > 0)
       body_result_.assign(fetch->data, fetch->numBytes);
-    status_ = fetch->status;
-    status_text_ = fetch->statusText;
-    ParseHeaders(fetch);
-    error_.clear();
-    completed_ = done_ = true;
-  }
-
-  void HandleError(emscripten_fetch_t* fetch) {
-    HandleSuccess(fetch);  // Non-2xx responses still have a body and headers.
-    if (fetch->status == 0)
-      error_ = "the request failed";
+    Finish(fetch->status == 0 ? "the request failed" : "", fetch->status,
+           fetch->statusText);
   }
 
   void ParseHeaders(emscripten_fetch_t* fetch) {
@@ -426,7 +434,17 @@ class WebFetchImpl final : public FetchImpl {
     error_ = message;
     status_ = status;
     status_text_ = text;
+    // close() calls the error handler synchronously if the request was still
+    // in progress. The completed flag makes that callback a no-op.
     completed_ = done_ = true;
+    CloseHandle();
+    std::string().swap(body_);
+    std::vector<std::string>().swap(headers_);
+  }
+
+  void CloseHandle() {
+    if (auto* fetch = std::exchange(fetch_, nullptr))
+      emscripten_fetch_close(fetch);
   }
 
   std::string url_;
@@ -434,13 +452,9 @@ class WebFetchImpl final : public FetchImpl {
   std::string body_;
   std::vector<std::string> headers_;
 
-  std::vector<std::string> request_headers_;
-  std::vector<const char*> header_pointers_;
-
   bool started_ = false;
   bool done_ = false;
   bool completed_ = false;
-  bool aborted_ = false;
   float progress_ = 0.0f;
   int32_t timeout_ = 30;
 
@@ -483,12 +497,14 @@ class WebNetworkBackend final : public NetworkBackend {
   }
 
   std::unique_ptr<FetchImpl> CreateFetchImpl(
-      const std::string& url,
-      const std::string& method,
-      const std::string& body,
-      const std::vector<std::string>& headers,
+      std::string url,
+      std::string method,
+      std::string body,
+      std::vector<std::string> headers,
       int32_t timeout) override {
-    return std::make_unique<WebFetchImpl>(url, method, body, headers, timeout);
+    return std::make_unique<WebFetchImpl>(
+        std::move(url), std::move(method), std::move(body), std::move(headers),
+        timeout);
   }
 
   void CloseAll() override {

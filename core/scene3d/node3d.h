@@ -33,6 +33,9 @@
 
 namespace urge {
 
+// Test a proposed strong ownership edge without following raw parent links.
+bool CreatesScene3DOwnershipCycle(const Object* owner, const Object* value);
+
 URGE_BINDING()
 class Node3D : public Object {
  public:

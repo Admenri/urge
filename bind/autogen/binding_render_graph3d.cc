@@ -40,6 +40,7 @@ namespace binding {
 RB_DEF_TYPE(RenderGraph3D);
 
 RB_FUNC(RenderGraph3D_initialize) {
+  CheckInitializer(self, kRenderGraph3DDataType);
 
   urge::RenderGraph3D* result = nullptr;
 
@@ -50,78 +51,68 @@ RB_FUNC(RenderGraph3D_initialize) {
       result->AddRef();
   }
 
-  VALUE object = SetupSelfData(self, result);
-  if (result)
-    result->Release();
-  return object;
+  return AttachOwnedObject(self, result, kRenderGraph3DDataType);
 }
 
 RB_FUNC(RenderGraph3D_AddPass) {
-  auto* self_obj = GetSelfData<urge::RenderGraph3D>(self);
+  (void)GetSelfData<urge::RenderGraph3D>(self);
 
   urge::ExceptionState exception_state;
   CheckArgc(argc, 1);
   VALUE name_val;
-  const char* name_data;
-  size_t name_size;
   ParseArgs(argc, argv, "o", &name_val);
-  CheckString(name_val, &name_data, &name_size);
+  name_val = rb_obj_as_string(name_val);
+  auto* self_obj = GetSelfData<urge::RenderGraph3D>(self);
 
   urge::RenderGraphPass3D* result = nullptr;
 
   {
     urge::RefPtr<urge::RenderGraphPass3D> value = self_obj->AddPass(
-        exception_state, std::string(name_data, name_size));
+        exception_state, CopyRubyString(name_val));
     result = value.get();
     if (result)
       result->AddRef();
   }
+  if (exception_state.HadException() && result)
+    result->Release();
   RaiseException(exception_state);
 
-  VALUE value = WrapObject(result, kRenderGraphPass3DDataType);
-  if (result)
-    result->Release();
-  return value;
+  return WrapOwnedObject(result, kRenderGraphPass3DDataType);
 }
 
 RB_FUNC(RenderGraph3D_GetPass) {
-  auto* self_obj = GetSelfData<urge::RenderGraph3D>(self);
+  (void)GetSelfData<urge::RenderGraph3D>(self);
 
   CheckArgc(argc, 1);
   VALUE name_val;
-  const char* name_data;
-  size_t name_size;
   ParseArgs(argc, argv, "o", &name_val);
-  CheckString(name_val, &name_data, &name_size);
+  name_val = rb_obj_as_string(name_val);
+  auto* self_obj = GetSelfData<urge::RenderGraph3D>(self);
 
   urge::RenderGraphPass3D* result = nullptr;
 
   {
     urge::RefPtr<urge::RenderGraphPass3D> value = self_obj->GetPass(
-        std::string(name_data, name_size));
+        CopyRubyString(name_val));
     result = value.get();
     if (result)
       result->AddRef();
   }
 
-  VALUE value = WrapObject(result, kRenderGraphPass3DDataType);
-  if (result)
-    result->Release();
-  return value;
+  return WrapOwnedObject(result, kRenderGraphPass3DDataType);
 }
 
 RB_FUNC(RenderGraph3D_RemovePass) {
-  auto* self_obj = GetSelfData<urge::RenderGraph3D>(self);
+  (void)GetSelfData<urge::RenderGraph3D>(self);
 
   CheckArgc(argc, 1);
   VALUE name_val;
-  const char* name_data;
-  size_t name_size;
   ParseArgs(argc, argv, "o", &name_val);
-  CheckString(name_val, &name_data, &name_size);
+  name_val = rb_obj_as_string(name_val);
+  auto* self_obj = GetSelfData<urge::RenderGraph3D>(self);
 
   {
-    self_obj->RemovePass(std::string(name_data, name_size));
+    self_obj->RemovePass(CopyRubyString(name_val));
   }
 
   return Qnil;
@@ -167,29 +158,24 @@ RB_FUNC(RenderGraph3D_PassAt) {
       result->AddRef();
   }
 
-  VALUE value = WrapObject(result, kRenderGraphPass3DDataType);
-  if (result)
-    result->Release();
-  return value;
+  return WrapOwnedObject(result, kRenderGraphPass3DDataType);
 }
 
 RB_FUNC(RenderGraph3D_AddTexture) {
-  auto* self_obj = GetSelfData<urge::RenderGraph3D>(self);
+  (void)GetSelfData<urge::RenderGraph3D>(self);
 
   urge::ExceptionState exception_state;
   CheckArgc(argc, 3);
   VALUE name_val, format_val;
-  const char* name_data;
-  size_t name_size, format_size;
-  const char* format_data;
   int samples;
   ParseArgs(argc, argv, "ooi", &name_val, &format_val, &samples);
-  CheckString(name_val, &name_data, &name_size);
-  CheckString(format_val, &format_data, &format_size);
+  name_val = rb_obj_as_string(name_val);
+  format_val = rb_obj_as_string(format_val);
+  auto* self_obj = GetSelfData<urge::RenderGraph3D>(self);
 
   {
-    self_obj->AddTexture(exception_state, std::string(name_data, name_size),
-        std::string(format_data, format_size), samples);
+    self_obj->AddTexture(exception_state, CopyRubyString(name_val),
+        CopyRubyString(format_val), samples);
   }
   RaiseException(exception_state);
 
@@ -197,22 +183,19 @@ RB_FUNC(RenderGraph3D_AddTexture) {
 }
 
 RB_FUNC(RenderGraph3D_AddStorageTexture) {
-  auto* self_obj = GetSelfData<urge::RenderGraph3D>(self);
+  (void)GetSelfData<urge::RenderGraph3D>(self);
 
   urge::ExceptionState exception_state;
   CheckArgc(argc, 2);
   VALUE name_val, format_val;
-  const char* name_data;
-  size_t name_size, format_size;
-  const char* format_data;
   ParseArgs(argc, argv, "oo", &name_val, &format_val);
-  CheckString(name_val, &name_data, &name_size);
-  CheckString(format_val, &format_data, &format_size);
+  name_val = rb_obj_as_string(name_val);
+  format_val = rb_obj_as_string(format_val);
+  auto* self_obj = GetSelfData<urge::RenderGraph3D>(self);
 
   {
-    self_obj->AddStorageTexture(exception_state,
-        std::string(name_data, name_size),
-        std::string(format_data, format_size));
+    self_obj->AddStorageTexture(exception_state, CopyRubyString(name_val),
+        CopyRubyString(format_val));
   }
   RaiseException(exception_state);
 
@@ -220,20 +203,19 @@ RB_FUNC(RenderGraph3D_AddStorageTexture) {
 }
 
 RB_FUNC(RenderGraph3D_SetTextureScale) {
-  auto* self_obj = GetSelfData<urge::RenderGraph3D>(self);
+  (void)GetSelfData<urge::RenderGraph3D>(self);
 
   urge::ExceptionState exception_state;
   CheckArgc(argc, 2);
   VALUE name_val;
-  const char* name_data;
-  size_t name_size;
   double scale;
   ParseArgs(argc, argv, "of", &name_val, &scale);
-  CheckString(name_val, &name_data, &name_size);
+  name_val = rb_obj_as_string(name_val);
+  auto* self_obj = GetSelfData<urge::RenderGraph3D>(self);
 
   {
-    self_obj->SetTextureScale(exception_state,
-        std::string(name_data, name_size), static_cast<float>(scale));
+    self_obj->SetTextureScale(exception_state, CopyRubyString(name_val),
+        static_cast<float>(scale));
   }
   RaiseException(exception_state);
 
@@ -241,31 +223,29 @@ RB_FUNC(RenderGraph3D_SetTextureScale) {
 }
 
 RB_FUNC(RenderGraph3D_GetTexture) {
-  auto* self_obj = GetSelfData<urge::RenderGraph3D>(self);
+  (void)GetSelfData<urge::RenderGraph3D>(self);
 
   urge::ExceptionState exception_state;
   CheckArgc(argc, 1);
   VALUE name_val;
-  const char* name_data;
-  size_t name_size;
   ParseArgs(argc, argv, "o", &name_val);
-  CheckString(name_val, &name_data, &name_size);
+  name_val = rb_obj_as_string(name_val);
+  auto* self_obj = GetSelfData<urge::RenderGraph3D>(self);
 
   urge::RenderTarget3D* result = nullptr;
 
   {
     urge::RefPtr<urge::RenderTarget3D> value = self_obj->GetTexture(
-        exception_state, std::string(name_data, name_size));
+        exception_state, CopyRubyString(name_val));
     result = value.get();
     if (result)
       result->AddRef();
   }
+  if (exception_state.HadException() && result)
+    result->Release();
   RaiseException(exception_state);
 
-  VALUE value = WrapObject(result, kRenderTarget3DDataType);
-  if (result)
-    result->Release();
-  return value;
+  return WrapOwnedObject(result, kRenderTarget3DDataType);
 }
 
 RB_FUNC(RenderGraph3D_TextureNames) {
@@ -278,9 +258,7 @@ RB_FUNC(RenderGraph3D_TextureNames) {
     result = new std::vector<std::string>(self_obj->TextureNames());
   }
 
-  VALUE value = WrapVectorOf<std::string>(*result);
-  delete result;
-  return value;
+  return WrapOwnedVector(result);
 }
 
 RB_FUNC(RenderGraph3D_GetAmbient) {
@@ -296,10 +274,7 @@ RB_FUNC(RenderGraph3D_GetAmbient) {
       result->AddRef();
   }
 
-  VALUE value = WrapObject(result, kColorDataType);
-  if (result)
-    result->Release();
-  return value;
+  return WrapOwnedObject(result, kColorDataType);
 }
 
 RB_FUNC(RenderGraph3D_SetAmbient) {

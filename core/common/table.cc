@@ -43,13 +43,16 @@ Table::Table(int32_t xsize, int32_t ysize, int32_t zsize) {
   zsize_ = zsize;
   data_.assign(static_cast<size_t>(static_cast<int64_t>(xsize) * ysize * zsize),
                0);
+  memory_usage_.Set(OwnedResourceBytes());
 }
 
 Table::Table(RefPtr<Table> other)
     : xsize_(other->xsize_),
       ysize_(other->ysize_),
       zsize_(other->zsize_),
-      data_(other->data_.begin(), other->data_.end()) {}
+      data_(other->data_.begin(), other->data_.end()) {
+  memory_usage_.Set(OwnedResourceBytes());
+}
 
 MARSHAL_DUMP_DEF(Table) {
   uint32_t dim = 0;
@@ -111,6 +114,7 @@ void Table::Resize(URGE_EXCEPT, int32_t xsize, int32_t ysize, int32_t zsize) {
 
   data_.resize(static_cast<size_t>(elements), 0);
   data_.shrink_to_fit();
+  memory_usage_.Set(OwnedResourceBytes());
 }
 
 int32_t Table::Xsize() {

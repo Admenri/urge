@@ -34,6 +34,7 @@ namespace binding {
 RB_DEF_TYPE_INHERIT(ForwardPipeline3D, RenderGraph3D);
 
 RB_FUNC(ForwardPipeline3D_initialize) {
+  CheckInitializer(self, kForwardPipeline3DDataType);
   urge::ExceptionState exception_state;
 
   urge::ForwardPipeline3D* result = nullptr;
@@ -47,10 +48,7 @@ RB_FUNC(ForwardPipeline3D_initialize) {
   }
   RaiseException(exception_state);
 
-  VALUE object = SetupSelfData(self, result);
-  if (result)
-    result->Release();
-  return object;
+  return AttachOwnedObject(self, result, kForwardPipeline3DDataType);
 }
 
 RB_FUNC(ForwardPipeline3D_SetCascades) {
@@ -110,11 +108,12 @@ RB_FUNC(ForwardPipeline3D_SetCascadeFade) {
 }
 
 RB_FUNC(ForwardPipeline3D_SetShadowEnabled) {
-  auto* self_obj = GetSelfData<urge::ForwardPipeline3D>(self);
+  (void)GetSelfData<urge::ForwardPipeline3D>(self);
 
   CheckArgc(argc, 1);
   bool enabled;
   ParseArgs(argc, argv, "b", &enabled);
+  auto* self_obj = GetSelfData<urge::ForwardPipeline3D>(self);
 
   {
     self_obj->SetShadowEnabled(enabled);

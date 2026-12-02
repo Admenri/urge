@@ -33,9 +33,10 @@ namespace binding {
 // WindowVX  (core/scene/window_vx.h:36-91)
 // -------------------------------------------------------------------------
 
-RB_DEF_TYPE_INHERIT(WindowVX, Node);
+RB_DEF_WINDOW_TYPE_INHERIT(WindowVX, Node);
 
 RB_FUNC(WindowVX_initialize) {
+  CheckInitializer(self, kWindowVXDataType);
   if (argc == 0) {
     // initialize()
     urge::ExceptionState exception_state;
@@ -51,10 +52,7 @@ RB_FUNC(WindowVX_initialize) {
     }
     RaiseException(exception_state);
 
-    VALUE object = SetupSelfData(self, result);
-    if (result)
-      result->Release();
-    return object;
+    return AttachOwnedObject(self, result, kWindowVXDataType);
   } else if (argc == 1) {
     // initialize(viewport)
     urge::ExceptionState exception_state;
@@ -74,10 +72,7 @@ RB_FUNC(WindowVX_initialize) {
     }
     RaiseException(exception_state);
 
-    VALUE object = SetupSelfData(self, result);
-    if (result)
-      result->Release();
-    return object;
+    return AttachOwnedObject(self, result, kWindowVXDataType);
   } else if (argc == 4) {
     // initialize(x, y, width, height)
     urge::ExceptionState exception_state;
@@ -95,10 +90,7 @@ RB_FUNC(WindowVX_initialize) {
     }
     RaiseException(exception_state);
 
-    VALUE object = SetupSelfData(self, result);
-    if (result)
-      result->Release();
-    return object;
+    return AttachOwnedObject(self, result, kWindowVXDataType);
   } else {
     ArgcError(argc);
   }
@@ -156,28 +148,28 @@ RB_FUNC(WindowVX_Closed) {
 }
 
 // Attribute: viewport (MaybePtr<Viewport>)
-BINDING_ATTR_OBJECT_REF(WindowVX,
-                        urge::WindowVX,
-                        Viewport,
-                        urge::Viewport,
-                        kViewportDataType,
-                        CheckMaybeObject);
+BINDING_WINDOW_ATTR_OBJECT_REF(WindowVX,
+                               urge::WindowVX,
+                               Viewport,
+                               urge::Viewport,
+                               kViewportDataType,
+                               CheckMaybeObject);
 
 // Attribute: windowskin (MaybePtr<Bitmap>)
-BINDING_ATTR_OBJECT_REF(WindowVX,
-                        urge::WindowVX,
-                        Windowskin,
-                        urge::Bitmap,
-                        kBitmapDataType,
-                        CheckMaybeObject);
+BINDING_WINDOW_ATTR_OBJECT_REF(WindowVX,
+                               urge::WindowVX,
+                               Windowskin,
+                               urge::Bitmap,
+                               kBitmapDataType,
+                               CheckMaybeObject);
 
 // Attribute: contents (MaybePtr<Bitmap>)
-BINDING_ATTR_OBJECT_REF(WindowVX,
-                        urge::WindowVX,
-                        Contents,
-                        urge::Bitmap,
-                        kBitmapDataType,
-                        CheckMaybeObject);
+BINDING_WINDOW_ATTR_OBJECT_REF(WindowVX,
+                               urge::WindowVX,
+                               Contents,
+                               urge::Bitmap,
+                               kBitmapDataType,
+                               CheckMaybeObject);
 
 // Attribute: cursor_rect (RefPtr<Rect>)
 BINDING_ATTR_OBJECT(WindowVX,

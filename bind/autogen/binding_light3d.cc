@@ -36,6 +36,7 @@ namespace binding {
 RB_DEF_TYPE_INHERIT(Light3D, Node3D);
 
 RB_FUNC(Light3D_initialize) {
+  CheckInitializer(self, kLight3DDataType);
 
   urge::Light3D* result = nullptr;
 
@@ -46,10 +47,7 @@ RB_FUNC(Light3D_initialize) {
       result->AddRef();
   }
 
-  VALUE object = SetupSelfData(self, result);
-  if (result)
-    result->Release();
-  return object;
+  return AttachOwnedObject(self, result, kLight3DDataType);
 }
 
 // Attribute: type (uint32_t)

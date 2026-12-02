@@ -153,10 +153,7 @@ RB_FUNC(GPUTexture_CreateView) {
         result->AddRef();
     }
 
-    VALUE value = WrapObject(result, kGPUTextureViewDataType);
-    if (result)
-      result->Release();
-    return value;
+    return WrapOwnedObject(result, kGPUTextureViewDataType);
   } else if (argc == 1) {
     // create_view(descriptor)
     VALUE descriptor_val;
@@ -174,10 +171,7 @@ RB_FUNC(GPUTexture_CreateView) {
         result->AddRef();
     }
 
-    VALUE value = WrapObject(result, kGPUTextureViewDataType);
-    if (result)
-      result->Release();
-    return value;
+    return WrapOwnedObject(result, kGPUTextureViewDataType);
   } else {
     ArgcError(argc);
   }

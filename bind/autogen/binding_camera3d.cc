@@ -37,6 +37,7 @@ namespace binding {
 RB_DEF_TYPE_INHERIT(Camera3D, Node3D);
 
 RB_FUNC(Camera3D_initialize) {
+  CheckInitializer(self, kCamera3DDataType);
 
   urge::Camera3D* result = nullptr;
 
@@ -47,10 +48,7 @@ RB_FUNC(Camera3D_initialize) {
       result->AddRef();
   }
 
-  VALUE object = SetupSelfData(self, result);
-  if (result)
-    result->Release();
-  return object;
+  return AttachOwnedObject(self, result, kCamera3DDataType);
 }
 
 RB_FUNC(Camera3D_GetTarget) {
@@ -63,25 +61,20 @@ RB_FUNC(Camera3D_GetTarget) {
     result = new std::string(self_obj->GetTarget());
   }
 
-  VALUE value = rb_enc_str_new(
-      result->data(), static_cast<long>(result->size()),
-      rb_utf8_encoding());
-  delete result;
-  return value;
+  return WrapOwnedString(result, false);
 }
 
 RB_FUNC(Camera3D_SetTarget) {
-  auto* self_obj = GetSelfData<urge::Camera3D>(self);
+  (void)GetSelfData<urge::Camera3D>(self);
 
   CheckArgc(argc, 1);
   VALUE value_val;
-  const char* value_data;
-  size_t value_size;
   ParseArgs(argc, argv, "o", &value_val);
-  CheckString(value_val, &value_data, &value_size);
+  value_val = rb_obj_as_string(value_val);
+  auto* self_obj = GetSelfData<urge::Camera3D>(self);
 
   {
-    self_obj->SetTarget(std::string(value_data, value_size));
+    self_obj->SetTarget(CopyRubyString(value_val));
   }
 
   return Qnil;
@@ -102,9 +95,7 @@ RB_FUNC(Camera3D_ShadowSplits) {
         self_obj->ShadowSplits(count, static_cast<float>(lambda), static_cast<float>(max_distance)));
   }
 
-  VALUE value = WrapVectorOf<float>(*result);
-  delete result;
-  return value;
+  return WrapOwnedVector(result);
 }
 
 RB_FUNC(Camera3D_ShadowCascades) {
@@ -126,9 +117,7 @@ RB_FUNC(Camera3D_ShadowCascades) {
         self_obj->ShadowCascades(light_direction, count, static_cast<float>(lambda), width, height, static_cast<float>(max_distance), shadow_size));
   }
 
-  VALUE value = WrapVectorOf<float>(*result);
-  delete result;
-  return value;
+  return WrapOwnedVector(result);
 }
 
 RB_FUNC(Camera3D_ViewProjection) {
@@ -144,9 +133,7 @@ RB_FUNC(Camera3D_ViewProjection) {
     result = new std::vector<float>(self_obj->ViewProjection(width, height));
   }
 
-  VALUE value = WrapVectorOf<float>(*result);
-  delete result;
-  return value;
+  return WrapOwnedVector(result);
 }
 
 // Attribute: fov (float)

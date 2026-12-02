@@ -27,6 +27,7 @@ namespace binding {
 RB_DEF_TYPE(Color);
 
 RB_FUNC(Color_initialize) {
+  CheckInitializer(self, kColorDataType);
   if (argc == 0) {
     // initialize()
 
@@ -39,10 +40,7 @@ RB_FUNC(Color_initialize) {
         result->AddRef();
     }
 
-    VALUE object = SetupSelfData(self, result);
-    if (result)
-      result->Release();
-    return object;
+    return AttachOwnedObject(self, result, kColorDataType);
   } else if (argc == 3) {
     // initialize(r, g, b)
     double r, g, b;
@@ -58,10 +56,7 @@ RB_FUNC(Color_initialize) {
         result->AddRef();
     }
 
-    VALUE object = SetupSelfData(self, result);
-    if (result)
-      result->Release();
-    return object;
+    return AttachOwnedObject(self, result, kColorDataType);
   } else if (argc == 4) {
     // initialize(r, g, b, a)
     double r, g, b, a;
@@ -78,16 +73,14 @@ RB_FUNC(Color_initialize) {
         result->AddRef();
     }
 
-    VALUE object = SetupSelfData(self, result);
-    if (result)
-      result->Release();
-    return object;
+    return AttachOwnedObject(self, result, kColorDataType);
   } else {
     ArgcError(argc);
   }
 }
 
 RB_FUNC(Color_initialize_copy) {
+  CheckInitializer(self, kColorDataType);
   VALUE other_val = Qnil;
   CheckArgc(argc, 1);
   ParseArgs(argc, argv, "o", &other_val);
@@ -103,10 +96,7 @@ RB_FUNC(Color_initialize_copy) {
       result->AddRef();
   }
 
-  VALUE object = SetupSelfData(self, result);
-  if (result)
-    result->Release();
-  return object;
+  return AttachOwnedObject(self, result, kColorDataType);
 }
 
 RB_FUNC(Color__dump) {
@@ -118,36 +108,27 @@ RB_FUNC(Color__dump) {
     result = new std::string(urge::Color::MarshalDump(urge::RefPtr<urge::Color>(self_obj)));
   }
 
-  VALUE value = rb_enc_str_new(
-      result->data(), static_cast<long>(result->size()),
-      rb_utf8_encoding());
-  delete result;
-  return value;
+  return WrapOwnedString(result, false);
 }
 
 RB_FUNC(Color__load) {
   VALUE data_val = Qnil;
   CheckArgc(argc, 1);
   ParseArgs(argc, argv, "o", &data_val);
-  const char* data_data;
-  size_t data_size;
-  CheckString(data_val, &data_data, &data_size);
+  data_val = rb_obj_as_string(data_val);
 
   urge::ExceptionState exception_state;
   urge::Color* result = nullptr;
 
   {
-    urge::RefPtr<urge::Color> value = urge::Color::MarshalLoad(exception_state, std::string(data_data, data_size));
-    result = value.get();
+    urge::RefPtr<urge::Color> value = urge::Color::MarshalLoad(exception_state, CopyRubyString(data_val));
+    result = exception_state.HadException() ? nullptr : value.get();
     if (result)
       result->AddRef();
   }
   RaiseException(exception_state);
 
-  VALUE object = SetupSelfData(rb_obj_alloc(self), result);
-  if (result)
-    result->Release();
-  return object;
+  return LoadOwnedObject(self, result, kColorDataType);
 }
 
 // Value equality: ==, eql?, === (KLASS_EQUAL)

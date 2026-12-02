@@ -43,7 +43,7 @@ class TilemapXP;
 class TilemapXPAbove : public Node {
  public:
   TilemapXPAbove(TilemapXP* parent,
-                 RefPtr<Viewport> viewport,
+                 RefPtr<Node> draw_parent,
                  const ZValue& z,
                  int32_t id);
 
@@ -121,6 +121,7 @@ class TilemapXP : public Node {
   };
 
   void DisposeObject() override;
+  void ParentChanged(const RefPtr<Node>& parent) override;
   bool Prepare(DrawParam param) override;
   bool DoDraw(DrawParam param) override;
 

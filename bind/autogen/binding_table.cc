@@ -92,12 +92,13 @@ RB_FUNC(Table_Set) {
 
 // --- GENERATED BEGIN ---
 // -------------------------------------------------------------------------
-// Table  (core/common/table.h:33-56)
+// Table  (core/common/table.h:34-57)
 // -------------------------------------------------------------------------
 
 RB_DEF_TYPE(Table);
 
 RB_FUNC(Table_initialize) {
+  CheckInitializer(self, kTableDataType);
   if (argc == 1) {
     // initialize(xsize)
     int xsize;
@@ -113,10 +114,7 @@ RB_FUNC(Table_initialize) {
         result->AddRef();
     }
 
-    VALUE object = SetupSelfData(self, result);
-    if (result)
-      result->Release();
-    return object;
+    return AttachOwnedObject(self, result, kTableDataType);
   } else if (argc == 2) {
     // initialize(xsize, ysize)
     int xsize, ysize;
@@ -132,10 +130,7 @@ RB_FUNC(Table_initialize) {
         result->AddRef();
     }
 
-    VALUE object = SetupSelfData(self, result);
-    if (result)
-      result->Release();
-    return object;
+    return AttachOwnedObject(self, result, kTableDataType);
   } else if (argc == 3) {
     // initialize(xsize, ysize, zsize)
     int xsize, ysize, zsize;
@@ -151,16 +146,14 @@ RB_FUNC(Table_initialize) {
         result->AddRef();
     }
 
-    VALUE object = SetupSelfData(self, result);
-    if (result)
-      result->Release();
-    return object;
+    return AttachOwnedObject(self, result, kTableDataType);
   } else {
     ArgcError(argc);
   }
 }
 
 RB_FUNC(Table_initialize_copy) {
+  CheckInitializer(self, kTableDataType);
   VALUE other_val = Qnil;
   CheckArgc(argc, 1);
   ParseArgs(argc, argv, "o", &other_val);
@@ -176,10 +169,7 @@ RB_FUNC(Table_initialize_copy) {
       result->AddRef();
   }
 
-  VALUE object = SetupSelfData(self, result);
-  if (result)
-    result->Release();
-  return object;
+  return AttachOwnedObject(self, result, kTableDataType);
 }
 
 RB_FUNC(Table__dump) {
@@ -191,36 +181,27 @@ RB_FUNC(Table__dump) {
     result = new std::string(urge::Table::MarshalDump(urge::RefPtr<urge::Table>(self_obj)));
   }
 
-  VALUE value = rb_enc_str_new(
-      result->data(), static_cast<long>(result->size()),
-      rb_utf8_encoding());
-  delete result;
-  return value;
+  return WrapOwnedString(result, false);
 }
 
 RB_FUNC(Table__load) {
   VALUE data_val = Qnil;
   CheckArgc(argc, 1);
   ParseArgs(argc, argv, "o", &data_val);
-  const char* data_data;
-  size_t data_size;
-  CheckString(data_val, &data_data, &data_size);
+  data_val = rb_obj_as_string(data_val);
 
   urge::ExceptionState exception_state;
   urge::Table* result = nullptr;
 
   {
-    urge::RefPtr<urge::Table> value = urge::Table::MarshalLoad(exception_state, std::string(data_data, data_size));
-    result = value.get();
+    urge::RefPtr<urge::Table> value = urge::Table::MarshalLoad(exception_state, CopyRubyString(data_val));
+    result = exception_state.HadException() ? nullptr : value.get();
     if (result)
       result->AddRef();
   }
   RaiseException(exception_state);
 
-  VALUE object = SetupSelfData(rb_obj_alloc(self), result);
-  if (result)
-    result->Release();
-  return object;
+  return LoadOwnedObject(self, result, kTableDataType);
 }
 
 RB_FUNC(Table_Resize) {
@@ -235,6 +216,7 @@ RB_FUNC(Table_Resize) {
     {
       self_obj->Resize(exception_state, xsize);
     }
+    SyncNativeMemoryUsage();
     RaiseException(exception_state);
 
     return Qnil;
@@ -247,6 +229,7 @@ RB_FUNC(Table_Resize) {
     {
       self_obj->Resize(exception_state, xsize, ysize);
     }
+    SyncNativeMemoryUsage();
     RaiseException(exception_state);
 
     return Qnil;
@@ -259,6 +242,7 @@ RB_FUNC(Table_Resize) {
     {
       self_obj->Resize(exception_state, xsize, ysize, zsize);
     }
+    SyncNativeMemoryUsage();
     RaiseException(exception_state);
 
     return Qnil;

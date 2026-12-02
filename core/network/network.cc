@@ -172,15 +172,12 @@ int32_t WebSocket::GetPending() {
 Fetch::Fetch(std::string url,
              std::string method,
              std::string body,
-             std::vector<std::string> headers)
-    : url_(std::move(url)),
-      method_(std::move(method)),
-      request_body_(std::move(body)),
-      request_headers_(std::move(headers)) {
+             std::vector<std::string> headers) {
 #if URGE_ENABLE_NETWORK
   if (auto* network = Network::TryGet(); network && network->backend_) {
     Attach(network->backend_->CreateFetchImpl(
-        url_, method_, request_body_, request_headers_, network->timeout_));
+        std::move(url), std::move(method), std::move(body), std::move(headers),
+        network->timeout_));
     return;
   }
 #endif

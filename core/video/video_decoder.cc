@@ -23,10 +23,34 @@
 #include "core/video/video_decoder.h"
 
 #include <cstring>
+#include <utility>
 
 #include "core/common/logger.h"
 
 namespace urge {
+
+VideoFrame::VideoFrame(Dav1dPicture&& picture) noexcept
+    : picture_(std::exchange(picture, {})) {}
+
+VideoFrame::~VideoFrame() {
+  Reset();
+}
+
+VideoFrame::VideoFrame(VideoFrame&& other) noexcept
+    : picture_(std::exchange(other.picture_, {})) {}
+
+VideoFrame& VideoFrame::operator=(VideoFrame&& other) noexcept {
+  if (this != &other) {
+    Reset();
+    picture_ = std::exchange(other.picture_, {});
+  }
+  return *this;
+}
+
+void VideoFrame::Reset() {
+  if (valid())
+    dav1d_picture_unref(&picture_);
+}
 
 VideoDecoder::~VideoDecoder() {
   Close();
@@ -72,11 +96,7 @@ void VideoDecoder::Drain(std::vector<VideoFrame>* frames) {
       return;
     }
 
-    VideoFrame frame;
-    frame.picture = picture;
-    frame.timestamp = picture.m.timestamp;
-    frame.valid = true;
-    frames->push_back(frame);
+    frames->emplace_back(std::move(picture));
   }
 }
 

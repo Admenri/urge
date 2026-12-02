@@ -191,24 +191,24 @@ class NetworkBindingTests(unittest.TestCase):
             body = function(texts[owner], owner + "_" + getter)
             self.assertIn("CheckArgc(argc, 0);", body)
             self.assertIn("result = new std::string(self_obj->" + getter + "());", body)
-            self.assertIn("result->data(), static_cast<long>(result->size())", body)
-            self.assertIn("rb_ascii8bit_encoding()", body)
-            self.assertNotIn("rb_utf8_encoding()", body)
-            self.assertIn("delete result;", body)
+            self.assertIn("return WrapOwnedString(result, true);", body)
+            self.assertNotIn("WrapOwnedString(result, false)", body)
         metadata = {"NetworkEvent": ("GetReason", "GetErrorMessage"),
                     "WebSocket": ("GetUrl", "GetError"),
                     "Fetch": ("GetStatusText", "GetError", "GetHeader")}
         for owner, getters in metadata.items():
             for getter in getters:
                 body = function(texts[owner], owner + "_" + getter)
-                self.assertIn("rb_utf8_encoding()", body)
-                self.assertNotIn("rb_ascii8bit_encoding()", body)
-        self.assertIn("WrapVectorOf<std::string>(*result)", function(texts["Fetch"], "Fetch_GetHeaders"))
+                self.assertIn("return WrapOwnedString(result, false);", body)
+                self.assertNotIn("WrapOwnedString(result, true)", body)
+        self.assertIn("return WrapOwnedVector(result);", function(texts["Fetch"], "Fetch_GetHeaders"))
         send = function(texts["WebSocket"], "WebSocket_Send")
         self.assertIn("CheckArgc(argc, 1);", send)
         self.assertIn('ParseArgs(argc, argv, "o", &data_val);', send)
-        self.assertIn("CheckString(data_val, &data_data, &data_size);", send)
-        self.assertIn("self_obj->Send(std::string(data_data, data_size));", send)
+        coercion = send.index("data_val = rb_obj_as_string(data_val);")
+        self.assertLess(send.index("(void)GetSelfData<urge::WebSocket>(self);"), coercion)
+        self.assertLess(coercion, send.index("auto* self_obj = GetSelfData<urge::WebSocket>(self);"))
+        self.assertIn("self_obj->Send(CopyRubyString(data_val));", send)
         self.assertNotIn("encoding", send)
         self.assertIn("CheckArgc(argc, 1);", function(texts["Fetch"], "Fetch_GetHeader"))
         arities = {"WebSocket": {"initialize": [1, 2], "SendPing": [0, 1], "Close": [0, 1, 2]},

@@ -25,6 +25,7 @@
 #include <vector>
 
 #include "core/common/definition.h"
+#include "core/common/native_memory_usage.h"
 #include "core/common/object.h"
 
 namespace urge {
@@ -56,9 +57,12 @@ class Table : public Object {
   URGE_BINDING(Name : "[]=")
   void Set(int16_t value, int32_t x, int32_t y = 0, int32_t z = 0);
 
+  size_t OwnedResourceBytes() const { return data_.capacity() * sizeof(int16_t); }
+
  private:
   int32_t xsize_ = 0, ysize_ = 0, zsize_ = 0;
   std::vector<int16_t> data_;
+  NativeMemoryUsage memory_usage_;
 };
 
 }

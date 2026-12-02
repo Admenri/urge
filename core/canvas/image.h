@@ -25,6 +25,7 @@
 #include "SDL3/SDL_surface.h"
 
 #include "core/common/definition.h"
+#include "core/common/native_memory_usage.h"
 #include "core/common/disposable.h"
 #include "core/common/refptr.h"
 #include "core/common/utility.h"
@@ -114,12 +115,17 @@ class Image : public Disposable {
   void SaveFile(URGE_EXCEPT, std::string filename);
 
  public:
+  size_t OwnedResourceBytes() const {
+    return image_ ? static_cast<size_t>(image_->pitch) * image_->h : 0;
+  }
+
   SDL_Surface* image() { return image_; }
 
  private:
   void DisposeObject() override;
 
   SDL_Surface* image_ = nullptr;
+  NativeMemoryUsage memory_usage_;
 };
 
 }

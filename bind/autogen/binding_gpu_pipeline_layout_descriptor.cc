@@ -35,6 +35,7 @@ namespace binding {
 RB_DEF_TYPE_INHERIT(GPUPipelineLayoutDescriptor, GPUObject);
 
 RB_FUNC(GPUPipelineLayoutDescriptor_initialize) {
+  CheckInitializer(self, kGPUPipelineLayoutDescriptorDataType);
 
   urge::GPUPipelineLayoutDescriptor* result = nullptr;
 
@@ -45,10 +46,7 @@ RB_FUNC(GPUPipelineLayoutDescriptor_initialize) {
       result->AddRef();
   }
 
-  VALUE object = SetupSelfData(self, result);
-  if (result)
-    result->Release();
-  return object;
+  return AttachOwnedObject(self, result, kGPUPipelineLayoutDescriptorDataType);
 }
 
 RB_FUNC(GPUPipelineLayoutDescriptor_GetLabel) {
@@ -61,25 +59,20 @@ RB_FUNC(GPUPipelineLayoutDescriptor_GetLabel) {
     result = new std::string(self_obj->GetLabel());
   }
 
-  VALUE value = rb_enc_str_new(
-      result->data(), static_cast<long>(result->size()),
-      rb_utf8_encoding());
-  delete result;
-  return value;
+  return WrapOwnedString(result, false);
 }
 
 RB_FUNC(GPUPipelineLayoutDescriptor_SetLabel) {
-  auto* self_obj = GetSelfData<urge::GPUPipelineLayoutDescriptor>(self);
+  (void)GetSelfData<urge::GPUPipelineLayoutDescriptor>(self);
 
   CheckArgc(argc, 1);
   VALUE value_val;
-  const char* value_data;
-  size_t value_size;
   ParseArgs(argc, argv, "o", &value_val);
-  CheckString(value_val, &value_data, &value_size);
+  value_val = rb_obj_as_string(value_val);
+  auto* self_obj = GetSelfData<urge::GPUPipelineLayoutDescriptor>(self);
 
   {
-    self_obj->SetLabel(std::string(value_data, value_size));
+    self_obj->SetLabel(CopyRubyString(value_val));
   }
 
   return Qnil;

@@ -37,6 +37,7 @@ namespace binding {
 RB_DEF_TYPE(AnimationStateMachine3D);
 
 RB_FUNC(AnimationStateMachine3D_initialize) {
+  CheckInitializer(self, kAnimationStateMachine3DDataType);
 
   urge::AnimationStateMachine3D* result = nullptr;
 
@@ -47,29 +48,25 @@ RB_FUNC(AnimationStateMachine3D_initialize) {
       result->AddRef();
   }
 
-  VALUE object = SetupSelfData(self, result);
-  if (result)
-    result->Release();
-  return object;
+  return AttachOwnedObject(self, result, kAnimationStateMachine3DDataType);
 }
 
 RB_FUNC(AnimationStateMachine3D_AddState) {
-  auto* self_obj = GetSelfData<urge::AnimationStateMachine3D>(self);
+  (void)GetSelfData<urge::AnimationStateMachine3D>(self);
 
   urge::ExceptionState exception_state;
   CheckArgc(argc, 3);
   VALUE name_val, animation_val;
-  const char* name_data;
-  size_t name_size;
   urge::Animation3D* animation;
   bool loop;
   ParseArgs(argc, argv, "oob", &name_val, &animation_val, &loop);
-  CheckString(name_val, &name_data, &name_size);
+  name_val = rb_obj_as_string(name_val);
   animation = CheckObject<urge::Animation3D>(animation_val, kAnimation3DDataType);
+  auto* self_obj = GetSelfData<urge::AnimationStateMachine3D>(self);
 
   {
-    self_obj->AddState(exception_state, std::string(name_data, name_size),
-        animation, loop);
+    self_obj->AddState(exception_state, CopyRubyString(name_val), animation,
+        loop);
   }
   RaiseException(exception_state);
 
@@ -77,22 +74,20 @@ RB_FUNC(AnimationStateMachine3D_AddState) {
 }
 
 RB_FUNC(AnimationStateMachine3D_AddTransition) {
-  auto* self_obj = GetSelfData<urge::AnimationStateMachine3D>(self);
+  (void)GetSelfData<urge::AnimationStateMachine3D>(self);
 
   urge::ExceptionState exception_state;
   CheckArgc(argc, 4);
   VALUE from_val, to_val;
-  const char* from_data;
-  size_t from_size, to_size;
-  const char* to_data;
   double duration, exit_time;
   ParseArgs(argc, argv, "ooff", &from_val, &to_val, &duration, &exit_time);
-  CheckString(from_val, &from_data, &from_size);
-  CheckString(to_val, &to_data, &to_size);
+  from_val = rb_obj_as_string(from_val);
+  to_val = rb_obj_as_string(to_val);
+  auto* self_obj = GetSelfData<urge::AnimationStateMachine3D>(self);
 
   {
-    self_obj->AddTransition(exception_state, std::string(from_data, from_size),
-        std::string(to_data, to_size), static_cast<float>(duration),
+    self_obj->AddTransition(exception_state, CopyRubyString(from_val),
+        CopyRubyString(to_val), static_cast<float>(duration),
         static_cast<float>(exit_time));
   }
   RaiseException(exception_state);
@@ -101,20 +96,19 @@ RB_FUNC(AnimationStateMachine3D_AddTransition) {
 }
 
 RB_FUNC(AnimationStateMachine3D_Play) {
-  auto* self_obj = GetSelfData<urge::AnimationStateMachine3D>(self);
+  (void)GetSelfData<urge::AnimationStateMachine3D>(self);
 
   urge::ExceptionState exception_state;
   CheckArgc(argc, 1);
   VALUE name_val;
-  const char* name_data;
-  size_t name_size;
   ParseArgs(argc, argv, "o", &name_val);
-  CheckString(name_val, &name_data, &name_size);
+  name_val = rb_obj_as_string(name_val);
+  auto* self_obj = GetSelfData<urge::AnimationStateMachine3D>(self);
 
   bool result = false;
 
   {
-    result = self_obj->Play(exception_state, std::string(name_data, name_size));
+    result = self_obj->Play(exception_state, CopyRubyString(name_val));
   }
   RaiseException(exception_state);
 
@@ -150,11 +144,7 @@ RB_FUNC(AnimationStateMachine3D_CurrentState) {
     result = new std::string(self_obj->CurrentState());
   }
 
-  VALUE value = rb_enc_str_new(
-      result->data(), static_cast<long>(result->size()),
-      rb_utf8_encoding());
-  delete result;
-  return value;
+  return WrapOwnedString(result, false);
 }
 
 RB_FUNC(AnimationStateMachine3D_Blending) {
@@ -193,9 +183,7 @@ RB_FUNC(AnimationStateMachine3D_TakeEvents) {
     result = new std::vector<std::string>(self_obj->TakeEvents());
   }
 
-  VALUE value = WrapVectorOf<std::string>(*result);
-  delete result;
-  return value;
+  return WrapOwnedVector(result);
 }
 
 void InitAnimationStateMachine3DBindingAppend(VALUE klass);

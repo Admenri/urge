@@ -35,6 +35,7 @@ namespace binding {
 RB_DEF_TYPE_INHERIT(Viewport, Node);
 
 RB_FUNC(Viewport_initialize) {
+  CheckInitializer(self, kViewportDataType);
   if (argc == 0) {
     // initialize()
 
@@ -47,10 +48,7 @@ RB_FUNC(Viewport_initialize) {
         result->AddRef();
     }
 
-    VALUE object = SetupSelfData(self, result);
-    if (result)
-      result->Release();
-    return object;
+    return AttachOwnedObject(self, result, kViewportDataType);
   } else if (argc == 1) {
     // initialize(rect)
     VALUE rect_val;
@@ -68,10 +66,7 @@ RB_FUNC(Viewport_initialize) {
         result->AddRef();
     }
 
-    VALUE object = SetupSelfData(self, result);
-    if (result)
-      result->Release();
-    return object;
+    return AttachOwnedObject(self, result, kViewportDataType);
   } else if (argc == 4) {
     // initialize(x, y, width, height)
     int x, y, width, height;
@@ -87,10 +82,7 @@ RB_FUNC(Viewport_initialize) {
         result->AddRef();
     }
 
-    VALUE object = SetupSelfData(self, result);
-    if (result)
-      result->Release();
-    return object;
+    return AttachOwnedObject(self, result, kViewportDataType);
   } else {
     ArgcError(argc);
   }

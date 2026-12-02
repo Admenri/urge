@@ -64,6 +64,7 @@ RB_FUNC(Gamepad_available_devices) {
 RB_DEF_TYPE(Gamepad);
 
 RB_FUNC(Gamepad_initialize) {
+  CheckInitializer(self, kGamepadDataType);
   urge::ExceptionState exception_state;
   int device_id;
   ParseArgs(argc, argv, "i", &device_id);
@@ -79,10 +80,7 @@ RB_FUNC(Gamepad_initialize) {
   }
   RaiseException(exception_state);
 
-  VALUE object = SetupSelfData(self, result);
-  if (result)
-    result->Release();
-  return object;
+  return AttachOwnedObject(self, result, kGamepadDataType);
 }
 
 RB_FUNC(Gamepad_Update) {
@@ -209,9 +207,7 @@ RB_FUNC(Gamepad_GetPressedButtons) {
     result = new std::vector<int32_t>(self_obj->GetPressedButtons());
   }
 
-  VALUE value = WrapVectorOf<int32_t>(*result);
-  delete result;
-  return value;
+  return WrapOwnedVector(result);
 }
 
 RB_FUNC(Gamepad_Rumble) {

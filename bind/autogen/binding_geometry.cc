@@ -44,6 +44,7 @@ namespace binding {
 RB_DEF_TYPE_INHERIT(Geometry, Node);
 
 RB_FUNC(Geometry_initialize) {
+  CheckInitializer(self, kGeometryDataType);
   if (argc == 0) {
     // initialize()
 
@@ -56,10 +57,7 @@ RB_FUNC(Geometry_initialize) {
         result->AddRef();
     }
 
-    VALUE object = SetupSelfData(self, result);
-    if (result)
-      result->Release();
-    return object;
+    return AttachOwnedObject(self, result, kGeometryDataType);
   } else if (argc == 1) {
     // initialize(viewport)
     VALUE viewport_val;
@@ -77,10 +75,7 @@ RB_FUNC(Geometry_initialize) {
         result->AddRef();
     }
 
-    VALUE object = SetupSelfData(self, result);
-    if (result)
-      result->Release();
-    return object;
+    return AttachOwnedObject(self, result, kGeometryDataType);
   } else {
     ArgcError(argc);
   }

@@ -49,7 +49,7 @@ namespace binding {
 
 // --- GENERATED BEGIN ---
 // -------------------------------------------------------------------------
-// GPU  (core/graphics/gpu.h:1121-1703)
+// GPU  (core/graphics/gpu.h:1132-1714)
 // -------------------------------------------------------------------------
 
 RB_FUNC(GPU_queue) {
@@ -63,10 +63,7 @@ RB_FUNC(GPU_queue) {
       result->AddRef();
   }
 
-  VALUE value = WrapObject(result, kGPUQueueDataType);
-  if (result)
-    result->Release();
-  return value;
+  return WrapOwnedObject(result, kGPUQueueDataType);
 }
 
 RB_FUNC(GPU_CreateBuffer) {
@@ -86,10 +83,7 @@ RB_FUNC(GPU_CreateBuffer) {
       result->AddRef();
   }
 
-  VALUE value = WrapObject(result, kGPUBufferDataType);
-  if (result)
-    result->Release();
-  return value;
+  return WrapOwnedObject(result, kGPUBufferDataType);
 }
 
 RB_FUNC(GPU_CreateTexture) {
@@ -109,10 +103,7 @@ RB_FUNC(GPU_CreateTexture) {
       result->AddRef();
   }
 
-  VALUE value = WrapObject(result, kGPUTextureDataType);
-  if (result)
-    result->Release();
-  return value;
+  return WrapOwnedObject(result, kGPUTextureDataType);
 }
 
 RB_FUNC(GPU_CreateSampler) {
@@ -132,10 +123,7 @@ RB_FUNC(GPU_CreateSampler) {
       result->AddRef();
   }
 
-  VALUE value = WrapObject(result, kGPUSamplerDataType);
-  if (result)
-    result->Release();
-  return value;
+  return WrapOwnedObject(result, kGPUSamplerDataType);
 }
 
 RB_FUNC(GPU_CreateShaderModule) {
@@ -155,10 +143,7 @@ RB_FUNC(GPU_CreateShaderModule) {
       result->AddRef();
   }
 
-  VALUE value = WrapObject(result, kGPUShaderModuleDataType);
-  if (result)
-    result->Release();
-  return value;
+  return WrapOwnedObject(result, kGPUShaderModuleDataType);
 }
 
 RB_FUNC(GPU_CreateBindGroupLayout) {
@@ -178,10 +163,7 @@ RB_FUNC(GPU_CreateBindGroupLayout) {
       result->AddRef();
   }
 
-  VALUE value = WrapObject(result, kGPUBindGroupLayoutDataType);
-  if (result)
-    result->Release();
-  return value;
+  return WrapOwnedObject(result, kGPUBindGroupLayoutDataType);
 }
 
 RB_FUNC(GPU_CreatePipelineLayout) {
@@ -201,10 +183,7 @@ RB_FUNC(GPU_CreatePipelineLayout) {
       result->AddRef();
   }
 
-  VALUE value = WrapObject(result, kGPUPipelineLayoutDataType);
-  if (result)
-    result->Release();
-  return value;
+  return WrapOwnedObject(result, kGPUPipelineLayoutDataType);
 }
 
 RB_FUNC(GPU_CreateBindGroup) {
@@ -224,10 +203,7 @@ RB_FUNC(GPU_CreateBindGroup) {
       result->AddRef();
   }
 
-  VALUE value = WrapObject(result, kGPUBindGroupDataType);
-  if (result)
-    result->Release();
-  return value;
+  return WrapOwnedObject(result, kGPUBindGroupDataType);
 }
 
 RB_FUNC(GPU_CreateRenderPipeline) {
@@ -247,10 +223,7 @@ RB_FUNC(GPU_CreateRenderPipeline) {
       result->AddRef();
   }
 
-  VALUE value = WrapObject(result, kGPURenderPipelineDataType);
-  if (result)
-    result->Release();
-  return value;
+  return WrapOwnedObject(result, kGPURenderPipelineDataType);
 }
 
 RB_FUNC(GPU_CreateComputePipeline) {
@@ -270,10 +243,7 @@ RB_FUNC(GPU_CreateComputePipeline) {
       result->AddRef();
   }
 
-  VALUE value = WrapObject(result, kGPUComputePipelineDataType);
-  if (result)
-    result->Release();
-  return value;
+  return WrapOwnedObject(result, kGPUComputePipelineDataType);
 }
 
 RB_FUNC(GPU_CreateQuerySet) {
@@ -293,10 +263,7 @@ RB_FUNC(GPU_CreateQuerySet) {
       result->AddRef();
   }
 
-  VALUE value = WrapObject(result, kGPUQuerySetDataType);
-  if (result)
-    result->Release();
-  return value;
+  return WrapOwnedObject(result, kGPUQuerySetDataType);
 }
 
 RB_FUNC(GPU_CreateCommandEncoder) {
@@ -311,10 +278,7 @@ RB_FUNC(GPU_CreateCommandEncoder) {
       result->AddRef();
   }
 
-  VALUE value = WrapObject(result, kGPUCommandEncoderDataType);
-  if (result)
-    result->Release();
-  return value;
+  return WrapOwnedObject(result, kGPUCommandEncoderDataType);
 }
 
 void InitGPUBindingAppend(VALUE mod);
@@ -370,8 +334,9 @@ void InitGPUBinding() {
                WrapConstant(urge::GPU::TextureCopyDst));
   rb_const_set(mod, rb_intern("TEXTURE_USAGE_NONE"),
                WrapConstant(urge::GPU::TextureUsageNone));
-  rb_const_set(mod, rb_intern("TEXTURE_TRANSIENT_ATTACHMENT"),
-               WrapConstant(urge::GPU::TextureTransientAttachment));
+  if (urge::GPU::TextureTransientAttachment != 0)
+    rb_const_set(mod, rb_intern("TEXTURE_TRANSIENT_ATTACHMENT"),
+                 WrapConstant(urge::GPU::TextureTransientAttachment));
   rb_const_set(mod, rb_intern("LOAD"),
                WrapConstant(urge::GPU::Load));
   rb_const_set(mod, rb_intern("CLEAR"),

@@ -91,7 +91,6 @@ class VideoPlayer {
   double TellLocked() const;
   void Advance(std::chrono::steady_clock::time_point now);
   void ConvertCurrent();
-  void ReleaseFrame(VideoFrame* frame);
   void DropFrames();
   void ClearPicture();
   void ReleaseQueues();

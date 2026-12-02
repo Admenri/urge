@@ -123,6 +123,7 @@ class TilemapVX : public Node {
   };
 
   void DisposeObject() override;
+  void ParentChanged(const RefPtr<Node>& parent) override;
   bool Prepare(DrawParam param) override;
   bool DoDraw(DrawParam param) override;
 

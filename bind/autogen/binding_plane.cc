@@ -36,6 +36,7 @@ namespace binding {
 RB_DEF_TYPE_INHERIT(Plane, Node);
 
 RB_FUNC(Plane_initialize) {
+  CheckInitializer(self, kPlaneDataType);
   if (argc == 0) {
     // initialize()
 
@@ -48,10 +49,7 @@ RB_FUNC(Plane_initialize) {
         result->AddRef();
     }
 
-    VALUE object = SetupSelfData(self, result);
-    if (result)
-      result->Release();
-    return object;
+    return AttachOwnedObject(self, result, kPlaneDataType);
   } else if (argc == 1) {
     // initialize(viewport)
     VALUE viewport_val;
@@ -69,10 +67,7 @@ RB_FUNC(Plane_initialize) {
         result->AddRef();
     }
 
-    VALUE object = SetupSelfData(self, result);
-    if (result)
-      result->Release();
-    return object;
+    return AttachOwnedObject(self, result, kPlaneDataType);
   } else {
     ArgcError(argc);
   }

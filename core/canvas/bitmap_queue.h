@@ -22,8 +22,10 @@
 
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <unordered_set>
 #include <vector>
 
 #include "core/canvas/bitmap.h"
@@ -97,6 +99,9 @@ class BitmapQueue : public Singleton<BitmapQueue> {
   void SubmitFilter(wgpu::CommandEncoder encoder, Bitmap& target);
 
   std::vector<BitmapDraw> draws_;
+  std::unordered_set<const Bitmap*> pending_bitmaps_;
+  std::size_t pending_vertices_ = 0;
+  std::uint64_t pending_bitmap_bytes_ = 0;
 
   wgpu::CommandEncoder encoder_;
   wgpu::RenderPassEncoder pass_;
