@@ -34,7 +34,7 @@ namespace binding {
 
 // --- GENERATED BEGIN ---
 // -------------------------------------------------------------------------
-// RenderGraph3D  (core/scene3d/render_graph3d.h:375-425)
+// RenderGraph3D  (core/scene3d/render_graph3d.h:376-426)
 // -------------------------------------------------------------------------
 
 RB_DEF_TYPE(RenderGraph3D);

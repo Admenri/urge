@@ -25,6 +25,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <map>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -434,12 +435,19 @@ class RenderGraph3D : public Object {
   RefPtr<RenderTarget3D> TargetForPass(URGE_EXCEPT, RenderGraphPass3D* pass);
   wgpu::TextureView ResolveColorView(URGE_EXCEPT, const std::string& name);
 
+ protected:
+  // Match the final target's size and color format. Nullopt removes the
+  // declaration and releases the cached target.
+  void SetOutputColorTexture(const std::string& name,
+                             std::optional<int32_t> samples);
+
  private:
   struct TextureDesc {
     wgpu::TextureFormat format = wgpu::TextureFormat::RGBA8Unorm;
     int32_t samples = 1;
     float scale = 1.0f;
     bool storage = false;
+    bool match_output_color = false;
   };
 
   std::vector<size_t> BuildOrder(URGE_EXCEPT) const;

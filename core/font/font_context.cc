@@ -34,7 +34,7 @@
 #include "SDL3/SDL_timer.h"
 
 #include "core/common/logger.h"
-#include "core/resources/embed.ttf.bin"
+#include "core/font/embed_font.inc"
 #include "core/system/filesystem.h"
 
 namespace urge {

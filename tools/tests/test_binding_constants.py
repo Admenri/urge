@@ -59,6 +59,7 @@ EXPECTED = {
     "Animation3D": {"TRANSLATION": 0, "ROTATION": 1, "SCALE": 2, "LINEAR": 0, "STEP": 1},
     "Light3D": {"DIRECTIONAL": 0, "POINT": 1},
     "Camera3D": {"CLEAR_NONE": 0, "CLEAR_COLOR": 1, "CLEAR_DEPTH": 2, "CLEAR_STENCIL": 4, "CLEAR_ALL": 7},
+    "ForwardPipeline3D": {"OFF": 0, "FXAA": 1, "MSAA4X": 2},
     "RenderGraphPass3D": {
         "RASTER": 0, "FULLSCREEN": 1, "COMPUTE": 2,
         "CLEAR_NONE": 0, "CLEAR_COLOR": 1, "CLEAR_DEPTH": 2, "CLEAR_STENCIL": 4, "CLEAR_ALL": 7,
