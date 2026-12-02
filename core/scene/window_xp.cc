@@ -218,9 +218,6 @@ ATTR_DEF(WindowXP, bool, Visible) {
 }
 
 ATTR_DEF(WindowXP, RefPtr<Viewport>, Viewport) {
-  if (above_)
-    above_->Attr_Parent(value.has_value() ? *value : nullptr);
-
   auto parent_value = Node::Attr_Parent(value);
   if (parent_value.has_value()) {
     auto parent = *parent_value;
@@ -229,6 +226,11 @@ ATTR_DEF(WindowXP, RefPtr<Viewport>, Viewport) {
   } else {
     return std::nullopt;
   }
+}
+
+void WindowXP::ParentChanged(const RefPtr<Node>& parent) {
+  if (above_)
+    above_->Attr_Parent(parent);
 }
 
 ATTR_DEF(WindowXP, RefPtr<Bitmap>, Windowskin) {

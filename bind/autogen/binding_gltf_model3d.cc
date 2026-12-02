@@ -37,28 +37,24 @@ namespace binding {
 RB_DEF_TYPE(GLTFModel3D);
 
 RB_FUNC(GLTFModel3D_initialize) {
+  CheckInitializer(self, kGLTFModel3DDataType);
   urge::ExceptionState exception_state;
   VALUE path_val;
-  const char* path_data;
-  size_t path_size;
   ParseArgs(argc, argv, "o", &path_val);
-  CheckString(path_val, &path_data, &path_size);
+  path_val = rb_obj_as_string(path_val);
 
   urge::GLTFModel3D* result = nullptr;
 
   {
     urge::RefPtr<urge::GLTFModel3D> value = urge::MakeRefCounted<urge::GLTFModel3D>(
-        exception_state, std::string(path_data, path_size));
+        exception_state, CopyRubyString(path_val));
     result = exception_state.HadException() ? nullptr : value.get();
     if (result)
       result->AddRef();
   }
   RaiseException(exception_state);
 
-  VALUE object = SetupSelfData(self, result);
-  if (result)
-    result->Release();
-  return object;
+  return AttachOwnedObject(self, result, kGLTFModel3DDataType);
 }
 
 RB_FUNC(GLTFModel3D_GetRoot) {
@@ -74,10 +70,7 @@ RB_FUNC(GLTFModel3D_GetRoot) {
       result->AddRef();
   }
 
-  VALUE value = WrapObject(result, kNode3DDataType);
-  if (result)
-    result->Release();
-  return value;
+  return WrapOwnedObject(result, kNode3DDataType);
 }
 
 RB_FUNC(GLTFModel3D_MaterialCount) {
@@ -142,9 +135,7 @@ RB_FUNC(GLTFModel3D_BoundsCenter) {
     result = new std::vector<float>(self_obj->BoundsCenter());
   }
 
-  VALUE value = WrapVectorOf<float>(*result);
-  delete result;
-  return value;
+  return WrapOwnedVector(result);
 }
 
 RB_FUNC(GLTFModel3D_BoundsSize) {
@@ -157,9 +148,7 @@ RB_FUNC(GLTFModel3D_BoundsSize) {
     result = new std::vector<float>(self_obj->BoundsSize());
   }
 
-  VALUE value = WrapVectorOf<float>(*result);
-  delete result;
-  return value;
+  return WrapOwnedVector(result);
 }
 
 RB_FUNC(GLTFModel3D_BoundsRadius) {
@@ -224,10 +213,7 @@ RB_FUNC(GLTFModel3D_GetMaterial) {
       result->AddRef();
   }
 
-  VALUE value = WrapObject(result, kMaterial3DDataType);
-  if (result)
-    result->Release();
-  return value;
+  return WrapOwnedObject(result, kMaterial3DDataType);
 }
 
 // Attribute: unlit (bool)

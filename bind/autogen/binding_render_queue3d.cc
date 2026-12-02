@@ -32,6 +32,7 @@ namespace binding {
 RB_DEF_TYPE(RenderQueue3D);
 
 RB_FUNC(RenderQueue3D_initialize) {
+  CheckInitializer(self, kRenderQueue3DDataType);
 
   urge::RenderQueue3D* result = nullptr;
 
@@ -42,10 +43,7 @@ RB_FUNC(RenderQueue3D_initialize) {
       result->AddRef();
   }
 
-  VALUE object = SetupSelfData(self, result);
-  if (result)
-    result->Release();
-  return object;
+  return AttachOwnedObject(self, result, kRenderQueue3DDataType);
 }
 
 RB_FUNC(RenderQueue3D_Count) {
@@ -84,9 +82,7 @@ RB_FUNC(RenderQueue3D_Tags) {
     result = new std::vector<std::string>(self_obj->Tags());
   }
 
-  VALUE value = WrapVectorOf<std::string>(*result);
-  delete result;
-  return value;
+  return WrapOwnedVector(result);
 }
 
 void InitRenderQueue3DBindingAppend(VALUE klass);

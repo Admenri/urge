@@ -49,10 +49,7 @@ RB_FUNC(AnimationLayer3D_GetAnimation) {
       result->AddRef();
   }
 
-  VALUE value = WrapObject(result, kAnimation3DDataType);
-  if (result)
-    result->Release();
-  return value;
+  return WrapOwnedObject(result, kAnimation3DDataType);
 }
 
 // Attribute: weight (float)

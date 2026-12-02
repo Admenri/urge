@@ -35,6 +35,7 @@ namespace binding {
 RB_DEF_TYPE(Skeleton3D);
 
 RB_FUNC(Skeleton3D_initialize) {
+  CheckInitializer(self, kSkeleton3DDataType);
 
   urge::Skeleton3D* result = nullptr;
 
@@ -45,10 +46,7 @@ RB_FUNC(Skeleton3D_initialize) {
       result->AddRef();
   }
 
-  VALUE object = SetupSelfData(self, result);
-  if (result)
-    result->Release();
-  return object;
+  return AttachOwnedObject(self, result, kSkeleton3DDataType);
 }
 
 RB_FUNC(Skeleton3D_SetBones) {
@@ -99,10 +97,7 @@ RB_FUNC(Skeleton3D_BoneAt) {
       result->AddRef();
   }
 
-  VALUE value = WrapObject(result, kNode3DDataType);
-  if (result)
-    result->Release();
-  return value;
+  return WrapOwnedObject(result, kNode3DDataType);
 }
 
 RB_FUNC(Skeleton3D_BoneParent) {
@@ -131,9 +126,7 @@ RB_FUNC(Skeleton3D_JointMatrices) {
     result = new std::vector<float>(self_obj->JointMatrices());
   }
 
-  VALUE value = WrapVectorOf<float>(*result);
-  delete result;
-  return value;
+  return WrapOwnedVector(result);
 }
 
 RB_FUNC(Skeleton3D_BeginPose) {

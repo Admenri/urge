@@ -446,6 +446,7 @@ class RenderGraph3D : public Object {
   RefPtr<RenderTarget3D> ShadowTarget(URGE_EXCEPT,
                                       const std::string& name,
                                       int32_t layers);
+  void PruneShadowTargets();
   void ExecuteShadowPass(URGE_EXCEPT,
                          RenderContext3D* context,
                          RenderGraphPass3D* pass);

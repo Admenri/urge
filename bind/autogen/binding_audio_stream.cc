@@ -32,28 +32,24 @@ namespace binding {
 RB_DEF_TYPE(AudioStream);
 
 RB_FUNC(AudioStream_initialize) {
+  CheckInitializer(self, kAudioStreamDataType);
   urge::ExceptionState exception_state;
   VALUE filename_val;
-  const char* filename_data;
-  size_t filename_size;
   ParseArgs(argc, argv, "o", &filename_val);
-  CheckString(filename_val, &filename_data, &filename_size);
+  filename_val = rb_obj_as_string(filename_val);
 
   urge::AudioStream* result = nullptr;
 
   {
     urge::RefPtr<urge::AudioStream> value = urge::MakeRefCounted<urge::AudioStream>(
-        exception_state, std::string(filename_data, filename_size));
+        exception_state, CopyRubyString(filename_val));
     result = exception_state.HadException() ? nullptr : value.get();
     if (result)
       result->AddRef();
   }
   RaiseException(exception_state);
 
-  VALUE object = SetupSelfData(self, result);
-  if (result)
-    result->Release();
-  return object;
+  return AttachOwnedObject(self, result, kAudioStreamDataType);
 }
 
 RB_FUNC(AudioStream_Start) {

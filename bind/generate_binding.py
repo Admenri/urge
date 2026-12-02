@@ -168,7 +168,7 @@ def vector_codec(cpp_type: str) -> Optional[str]:
 # the web when Ruby unwinds a frame with live C++ owners.  The three types
 # that would break it are handled separately in `param_plan`:
 #
-#   std::string      -> `const char*` + `size_t`, rebuilt in phase 2
+#   std::string      -> coerced Ruby String, copied in phase 2
 #   RefPtr<T>        -> `T*`, re-wrapped by the call itself
 #   std::vector<T>   -> the VALUE, validated here, converted in phase 2
 SCALAR_PARAMS = {
@@ -305,22 +305,33 @@ VIDEO_MANUAL = """\
 // `unsupported` entry.
 RB_FUNC(Video_PlayerInfo) {
   auto* self_obj = GetSelfData<urge::Video>(self);
+  CheckArgc(argc, 0);
 
-  EXC_BEGIN {
-    VALUE hash = rb_hash_new();
-    for (const auto& entry : self_obj->PlayerInfo()) {
-      VALUE key = rb_enc_str_new(entry.first.data(),
-                                 static_cast<long>(entry.first.size()),
-                                 rb_utf8_encoding());
-      VALUE value = rb_enc_str_new(entry.second.data(),
-                                   static_cast<long>(entry.second.size()),
-                                   rb_utf8_encoding());
-      rb_hash_aset(hash, key, value);
-    }
-    return hash;
-  }
-  EXC_END;
-  return Qnil;
+  // Ruby string/hash allocation can exit nonlocally. Ensure the native map
+  // is released on both the normal and exceptional paths.
+  using Info = std::map<std::string, std::string>;
+  auto* info = new Info(self_obj->PlayerInfo());
+  const VALUE raw = reinterpret_cast<VALUE>(info);
+  return rb_ensure(
+      [](VALUE raw) -> VALUE {
+        VALUE hash = rb_hash_new();
+        for (const auto& entry : *reinterpret_cast<const Info*>(raw)) {
+          VALUE key = rb_enc_str_new(entry.first.data(),
+                                     static_cast<long>(entry.first.size()),
+                                     rb_utf8_encoding());
+          VALUE value = rb_enc_str_new(entry.second.data(),
+                                       static_cast<long>(entry.second.size()),
+                                       rb_utf8_encoding());
+          rb_hash_aset(hash, key, value);
+        }
+        return hash;
+      },
+      raw,
+      [](VALUE raw) -> VALUE {
+        delete reinterpret_cast<Info*>(raw);
+        return Qnil;
+      },
+      raw);
 }
 
 void DefineVideoPlayerInfo(VALUE klass) {
@@ -606,14 +617,10 @@ def param_plan(cpp_type: str, name: str):
     if cpp_type == "std::string":
         return (
             "o",
-            [
-                ("VALUE", name + "_val"),
-                ("const char*", name + "_data"),
-                ("size_t", name + "_size"),
-            ],
+            [("VALUE", name + "_val")],
             [name + "_val"],
-            ["CheckString(%s_val, &%s_data, &%s_size);" % (name, name, name)],
-            "std::string(%s_data, %s_size)" % (name, name),
+            [f"{name}_val = rb_obj_as_string({name}_val);"],
+            "CopyRubyString(%s_val)" % name,
         )
     fmt, local_type, template = SCALAR_PARAMS[cpp_type]
     return (fmt, [(local_type, name)], [name], [], template.format(n=name))
@@ -628,15 +635,28 @@ class ParamPlan:
         self.format = ""
         self.args: list[str] = []
         self.checks: list[str] = []
+        self.rechecks: list[str] = []
         self.parse_targets: list[str] = []
         # Grouped so that `int x, y;` stays one line.  A pointer type is never
         # grouped: `urge::Rect* a, b;` would declare `b` as a `urge::Rect`.
         groups: list[tuple[str, str, list[str]]] = []
-        for p in params:
+        last_string = max((i for i, p in enumerate(params)
+                           if p["type"] == "std::string"), default=-1)
+        for i, p in enumerate(params):
             fmt, decls, targets, checks, arg = param_plan(p["type"], p["name"])
             self.format += fmt
             self.parse_targets.extend(targets)
-            self.checks.extend(checks)
+            # Preserve argument validation order. A later Ruby callback can
+            # reinitialize an object or change an array, so validate those
+            # inputs again before using them in the native call.
+            if i < last_string and refptr_inner(p["type"]) is not None:
+                self.checks.extend("(void)" + check.split(" = ", 1)[1]
+                                   for check in checks)
+                self.rechecks.extend(checks)
+            else:
+                self.checks.extend(checks)
+                if i < last_string and vector_codec(p["type"]) is not None:
+                    self.rechecks.extend(checks)
             self.args.append(arg)
             for type_name, local in decls:
                 key = type_name if not type_name.endswith("*") else type_name + local
@@ -738,28 +758,14 @@ def emit_convert(cpp_type: str, indent: str, binary: bool = False) -> list[str]:
     if cpp_type in ("float", "double"):
         return [indent + "return rb_float_new(result);"]
     if cpp_type == "std::string":
-        return [
-            indent + "VALUE value = rb_enc_str_new(",
-            indent + "    result->data(), static_cast<long>(result->size()),",
-            indent + "    %s());" % ("rb_ascii8bit_encoding" if binary else "rb_utf8_encoding"),
-            indent + "delete result;",
-            indent + "return value;",
-        ]
+        flag = "true" if binary else "false"
+        return [indent + f"return WrapOwnedString(result, {flag});"]
     element = vector_codec(cpp_type)
     if element is not None:
-        return [
-            indent + "VALUE value = WrapVectorOf<%s>(*result);" % element,
-            indent + "delete result;",
-            indent + "return value;",
-        ]
+        return [indent + "return WrapOwnedVector(result);"]
     inner = refptr_inner(cpp_type)
     if inner is not None:
-        return [
-            indent + "VALUE value = WrapObject(result, k%sDataType);" % inner,
-            indent + "if (result)",
-            indent + "  result->Release();",
-            indent + "return value;",
-        ]
+        return [indent + "return WrapOwnedObject(result, k%sDataType);" % inner]
     if cpp_type in ("const char*", "char*"):
         # rubies this old have no rb_utf8_str_new_cstr, and the pointer may be
         # null, so measure it instead of relying on a NUL-terminated wrapper.
@@ -842,6 +848,9 @@ def emit_framework(
     return_type: str,
     has_exception: bool = False,
     indent: str = "  ",
+    deferred_receiver: str = "",
+    receiver_validation_after_arity: str = "",
+    sync_native_memory: bool = False,
 ) -> list[str]:
     """Emit the body of a binding.
 
@@ -867,9 +876,14 @@ def emit_framework(
             lines.append(nested + "urge::ExceptionState exception_state;")
         if argc_check is not None:
             lines.append(nested + "CheckArgc(argc, %d);" % argc_check)
+        if receiver_validation_after_arity:
+            lines.append(nested + receiver_validation_after_arity)
         lines.extend(nested + d for d in plan.declarations)
         lines.extend(plan.parse_args_lines(nested))
         lines.extend(nested + c for c in plan.checks)
+        if deferred_receiver:
+            lines.append(nested + deferred_receiver)
+        lines.extend(nested + c for c in plan.rechecks)
         if plan.declarations or plan.format or has_exception:
             lines.append("")
         lines.extend(nested + d for d in slot)
@@ -881,15 +895,18 @@ def emit_framework(
         lines.append(nested + "{")
         lines.extend(emit_store(return_type, call_of(args), nested + "  "))
         lines.append(nested + "}")
+        if sync_native_memory:
+            lines.append(nested + "SyncNativeMemoryUsage();")
         if has_exception:
-            if return_type == "std::string":
-                # A failed string-returning call still constructed the box.
-                # Free it before RaiseException longjmps out of this frame.
+            if return_type == "std::string" or vector_codec(return_type):
                 lines.extend([
-                    nested + "if (exception_state.HadException()) {",
+                    nested + "if (exception_state.HadException())",
                     nested + "  delete result;",
-                    nested + "  result = nullptr;",
-                    nested + "}",
+                ])
+            elif refptr_inner(return_type):
+                lines.extend([
+                    nested + "if (exception_state.HadException() && result)",
+                    nested + "  result->Release();",
                 ])
             lines.append(nested + "RaiseException(exception_state);")
         lines.append("")
@@ -921,7 +938,10 @@ def emit_framework(
 def emit_initialize(entry: dict) -> list[str]:
     name = entry["cpp_name"]
     dispatch = Dispatch(entry["constructors"])
-    lines = ["RB_FUNC(%s_initialize) {" % name]
+    lines = [
+        "RB_FUNC(%s_initialize) {" % name,
+        "  CheckInitializer(self, k%sDataType);" % name,
+    ]
 
     def emit_arity(params, nested, has_exception):
         plan = ParamPlan(params)
@@ -930,6 +950,7 @@ def emit_initialize(entry: dict) -> list[str]:
         lines.extend(nested + d for d in plan.declarations)
         lines.extend(plan.parse_args_lines(nested))
         lines.extend(nested + c for c in plan.checks)
+        lines.extend(nested + c for c in plan.rechecks)
         lines.append("")
         lines.append(nested + "urge::%s* result = nullptr;" % name)
         lines.append("")
@@ -960,10 +981,7 @@ def emit_initialize(entry: dict) -> list[str]:
         if has_exception:
             lines.append(nested + "RaiseException(exception_state);")
         lines.append("")
-        lines.append(nested + "VALUE object = SetupSelfData(self, result);")
-        lines.append(nested + "if (result)")
-        lines.append(nested + "  result->Release();")
-        lines.append(nested + "return object;")
+        lines.append(nested + "return AttachOwnedObject(self, result, k%sDataType);" % name)
 
     variants = dispatch.variants_with_exception()
     if dispatch.simple:
@@ -993,6 +1011,7 @@ def emit_initialize_copy(entry: dict) -> list[str]:
     ctor_args = "exception_state, other_obj" if has_exception else "other_obj"
     lines = [
         "RB_FUNC(%s_initialize_copy) {" % name,
+        "  CheckInitializer(self, k%sDataType);" % name,
     ]
     if has_exception:
         lines.append("  urge::ExceptionState exception_state;")
@@ -1025,10 +1044,7 @@ def emit_initialize_copy(entry: dict) -> list[str]:
     lines.extend(
         [
             "",
-            "  VALUE object = SetupSelfData(self, result);",
-            "  if (result)",
-            "    result->Release();",
-            "  return object;",
+            "  return AttachOwnedObject(self, result, k%sDataType);" % name,
             "}",
         ]
     )
@@ -1063,9 +1079,7 @@ def emit_marshal(entry: dict) -> list[str]:
             "  VALUE data_val = Qnil;",
             "  CheckArgc(argc, 1);",
             '  ParseArgs(argc, argv, "o", &data_val);',
-            "  const char* data_data;",
-            "  size_t data_size;",
-            "  CheckString(data_val, &data_data, &data_size);",
+            "  data_val = rb_obj_as_string(data_val);",
             "",
             "  urge::ExceptionState exception_state;",
             "  urge::%s* result = nullptr;" % name,
@@ -1073,17 +1087,14 @@ def emit_marshal(entry: dict) -> list[str]:
             "  {",
             "    urge::RefPtr<urge::%s> value ="
             " urge::%s::MarshalLoad(exception_state,"
-            " std::string(data_data, data_size));" % (name, name),
-            "    result = value.get();",
+            " CopyRubyString(data_val));" % (name, name),
+            "    result = exception_state.HadException() ? nullptr : value.get();",
             "    if (result)",
             "      result->AddRef();",
             "  }",
             "  RaiseException(exception_state);",
             "",
-            "  VALUE object = SetupSelfData(rb_obj_alloc(self), result);",
-            "  if (result)",
-            "    result->Release();",
-            "  return object;",
+            "  return LoadOwnedObject(self, result, k%sDataType);" % name,
             "}",
         ]
     )
@@ -1137,12 +1148,28 @@ def emit_method(entry: dict, group: list[dict], is_static: bool) -> list[str]:
         return "%s(%s)" % (receiver, ", ".join(args))
 
     lines = ["RB_FUNC(%s) {" % symbol]
+    deferred_receiver = ""
+    receiver_validation_after_arity = ""
     if not is_static:
-        lines.append("  auto* self_obj = GetSelfData<urge::%s>(self);" % name)
-        lines.append("")
+        receiver_check = "auto* self_obj = GetSelfData<urge::%s>(self);" % name
+        # String coercion and ParseArgs formats for C strings/booleans can run
+        # Ruby callbacks, which can reinitialize the receiver or arguments.
+        if any(param["type"] in ("std::string", "const char*", "char*", "bool")
+               for method in group for param in method["params"]):
+            validation = "(void)GetSelfData<urge::%s>(self);" % name
+            if symbol == "Bitmap_TextSize":
+                receiver_validation_after_arity = validation
+            else:
+                lines.extend(["  " + validation, ""])
+            deferred_receiver = receiver_check
+        else:
+            lines.extend(["  " + receiver_check, ""])
     lines.extend(
         emit_framework(head["ruby_name"], dispatch, call_of, return_type,
-                       head.get("has_exception", False))
+                       head.get("has_exception", False),
+                       deferred_receiver=deferred_receiver,
+                       receiver_validation_after_arity=receiver_validation_after_arity,
+                       sync_native_memory=name == "Table" and head["cpp_name"] == "Resize")
     )
     lines.append("}")
     return lines
@@ -1211,6 +1238,8 @@ def attr_macro(entry: dict, attr: dict, static: bool, marshalable: set[str]) -> 
             return "BINDING_ATTR_OBJECT_REF_EXC(%s, urge::%s, %s, urge::%s, "                    "k%sDataType, %s);" % (
                        owner, owner, name, inner, inner, check)
         macro = "BINDING_ATTR_OBJECT" if inner in marshalable else "BINDING_ATTR_OBJECT_REF"
+        if owner in ("WindowXP", "WindowVX") and name in ("Viewport", "Windowskin", "Contents"):
+            macro = "BINDING_WINDOW_ATTR_OBJECT_REF"
         return "%s(%s, urge::%s, %s, urge::%s, k%sDataType, %s);" % (
             macro, owner, owner, name, inner, inner, check,
         )
@@ -1246,12 +1275,17 @@ def emit_constants(owner: str, entry: dict, receiver: str) -> list[str]:
     """
     lines: list[str] = []
     for const in entry.get("constants", []):
+        indent = "  "
+        if owner == "GPU" and const["cpp_name"] == "TextureTransientAttachment":
+            # Some WebGPU headers do not define this usage bit.
+            lines.append("  if (urge::GPU::TextureTransientAttachment != 0)")
+            indent += "  "
         lines.append(
-            '  rb_const_set(%s, rb_intern("%s"),' % (receiver, const["name"])
+            '%srb_const_set(%s, rb_intern("%s"),' % (indent, receiver, const["name"])
         )
         lines.append(
-            "               WrapConstant(urge::%s::%s));"
-            % (owner, const["cpp_name"])
+            "%s             WrapConstant(urge::%s::%s));"
+            % (indent, owner, const["cpp_name"])
         )
     return lines
 
@@ -1331,8 +1365,10 @@ def emit_class(model: Model, entry: dict) -> list[str]:
     # The data type of a derived class points at its base's so that a value of
     # it is accepted where the base is expected; only an exported base has a
     # data type to point at.  See cruby_utils.h / Bindgen.md.
+    type_macro = ("RB_DEF_WINDOW_TYPE_INHERIT" if name in ("WindowXP", "WindowVX")
+                  else "RB_DEF_TYPE_INHERIT")
     declaration = (
-        "RB_DEF_TYPE_INHERIT(%s, %s);" % (name, parent)
+        "%s(%s, %s);" % (type_macro, name, parent)
         if parent
         else "RB_DEF_TYPE(%s);" % name
     )
@@ -1433,6 +1469,7 @@ def emit_module_attribute(klass: str, fn: dict) -> list[str]:
         lines.extend("  " + d for d in plan.declarations)
         lines.extend(plan.parse_args_lines("  "))
         lines.extend("  " + c for c in plan.checks)
+        lines.extend("  " + c for c in plan.rechecks)
         lines.append("")
         lines.append("  {")
         lines.append("    %s(%s);" % (getter, ", ".join(
@@ -1809,6 +1846,8 @@ void InitBindings();
         "// define them first, with parent classes of its own; this is the fallback",
         "// which keeps the binding library self sufficient.",
         "void DefineRGSSExceptions() {",
+        "  if (NIL_P(g_reset_exception) && NIL_P(g_rgss_exception))",
+        "    RegisterRGSSExceptionRoots();",
         "  if (NIL_P(g_reset_exception))",
         '    g_reset_exception = rb_define_class("RGSSReset", rb_eStandardError);',
         "  if (NIL_P(g_rgss_exception))",

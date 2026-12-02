@@ -67,6 +67,7 @@ class Node : public Disposable {
   virtual void PostPrepare(DrawParam param) {}
   virtual bool DoDraw(DrawParam param) { return false; }
   virtual void PostDraw(DrawParam param) {}
+  virtual void ParentChanged(const RefPtr<Node>&) {}
 
   void DisposeObject() override;
 

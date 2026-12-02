@@ -34,6 +34,7 @@ namespace binding {
 RB_DEF_TYPE(Material3D);
 
 RB_FUNC(Material3D_initialize) {
+  CheckInitializer(self, kMaterial3DDataType);
 
   urge::Material3D* result = nullptr;
 
@@ -44,134 +45,116 @@ RB_FUNC(Material3D_initialize) {
       result->AddRef();
   }
 
-  VALUE object = SetupSelfData(self, result);
-  if (result)
-    result->Release();
-  return object;
+  return AttachOwnedObject(self, result, kMaterial3DDataType);
 }
 
 RB_FUNC(Material3D_AddPass) {
-  auto* self_obj = GetSelfData<urge::Material3D>(self);
+  (void)GetSelfData<urge::Material3D>(self);
 
   urge::ExceptionState exception_state;
   CheckArgc(argc, 3);
   VALUE tag_val, vs_wgsl_val, fs_wgsl_val;
-  const char* tag_data;
-  size_t tag_size, vs_wgsl_size, fs_wgsl_size;
-  const char* vs_wgsl_data;
-  const char* fs_wgsl_data;
   ParseArgs(argc, argv, "ooo", &tag_val, &vs_wgsl_val, &fs_wgsl_val);
-  CheckString(tag_val, &tag_data, &tag_size);
-  CheckString(vs_wgsl_val, &vs_wgsl_data, &vs_wgsl_size);
-  CheckString(fs_wgsl_val, &fs_wgsl_data, &fs_wgsl_size);
+  tag_val = rb_obj_as_string(tag_val);
+  vs_wgsl_val = rb_obj_as_string(vs_wgsl_val);
+  fs_wgsl_val = rb_obj_as_string(fs_wgsl_val);
+  auto* self_obj = GetSelfData<urge::Material3D>(self);
 
   urge::MaterialPass3D* result = nullptr;
 
   {
     urge::RefPtr<urge::MaterialPass3D> value = self_obj->AddPass(
-        exception_state, std::string(tag_data, tag_size),
-        std::string(vs_wgsl_data, vs_wgsl_size),
-        std::string(fs_wgsl_data, fs_wgsl_size));
+        exception_state, CopyRubyString(tag_val), CopyRubyString(vs_wgsl_val),
+        CopyRubyString(fs_wgsl_val));
     result = value.get();
     if (result)
       result->AddRef();
   }
+  if (exception_state.HadException() && result)
+    result->Release();
   RaiseException(exception_state);
 
-  VALUE value = WrapObject(result, kMaterialPass3DDataType);
-  if (result)
-    result->Release();
-  return value;
+  return WrapOwnedObject(result, kMaterialPass3DDataType);
 }
 
 RB_FUNC(Material3D_AddShadowPass) {
-  auto* self_obj = GetSelfData<urge::Material3D>(self);
+  (void)GetSelfData<urge::Material3D>(self);
 
   urge::ExceptionState exception_state;
   CheckArgc(argc, 2);
   VALUE tag_val, vs_wgsl_val;
-  const char* tag_data;
-  size_t tag_size, vs_wgsl_size;
-  const char* vs_wgsl_data;
   ParseArgs(argc, argv, "oo", &tag_val, &vs_wgsl_val);
-  CheckString(tag_val, &tag_data, &tag_size);
-  CheckString(vs_wgsl_val, &vs_wgsl_data, &vs_wgsl_size);
+  tag_val = rb_obj_as_string(tag_val);
+  vs_wgsl_val = rb_obj_as_string(vs_wgsl_val);
+  auto* self_obj = GetSelfData<urge::Material3D>(self);
 
   urge::MaterialPass3D* result = nullptr;
 
   {
     urge::RefPtr<urge::MaterialPass3D> value = self_obj->AddShadowPass(
-        exception_state, std::string(tag_data, tag_size),
-        std::string(vs_wgsl_data, vs_wgsl_size));
+        exception_state, CopyRubyString(tag_val), CopyRubyString(vs_wgsl_val));
     result = value.get();
     if (result)
       result->AddRef();
   }
+  if (exception_state.HadException() && result)
+    result->Release();
   RaiseException(exception_state);
 
-  VALUE value = WrapObject(result, kMaterialPass3DDataType);
-  if (result)
-    result->Release();
-  return value;
+  return WrapOwnedObject(result, kMaterialPass3DDataType);
 }
 
 RB_FUNC(Material3D_GetPass) {
-  auto* self_obj = GetSelfData<urge::Material3D>(self);
+  (void)GetSelfData<urge::Material3D>(self);
 
   CheckArgc(argc, 1);
   VALUE tag_val;
-  const char* tag_data;
-  size_t tag_size;
   ParseArgs(argc, argv, "o", &tag_val);
-  CheckString(tag_val, &tag_data, &tag_size);
+  tag_val = rb_obj_as_string(tag_val);
+  auto* self_obj = GetSelfData<urge::Material3D>(self);
 
   urge::MaterialPass3D* result = nullptr;
 
   {
     urge::RefPtr<urge::MaterialPass3D> value = self_obj->GetPass(
-        std::string(tag_data, tag_size));
+        CopyRubyString(tag_val));
     result = value.get();
     if (result)
       result->AddRef();
   }
 
-  VALUE value = WrapObject(result, kMaterialPass3DDataType);
-  if (result)
-    result->Release();
-  return value;
+  return WrapOwnedObject(result, kMaterialPass3DDataType);
 }
 
 RB_FUNC(Material3D_HasPass) {
-  auto* self_obj = GetSelfData<urge::Material3D>(self);
+  (void)GetSelfData<urge::Material3D>(self);
 
   CheckArgc(argc, 1);
   VALUE tag_val;
-  const char* tag_data;
-  size_t tag_size;
   ParseArgs(argc, argv, "o", &tag_val);
-  CheckString(tag_val, &tag_data, &tag_size);
+  tag_val = rb_obj_as_string(tag_val);
+  auto* self_obj = GetSelfData<urge::Material3D>(self);
 
   bool result = false;
 
   {
-    result = self_obj->HasPass(std::string(tag_data, tag_size));
+    result = self_obj->HasPass(CopyRubyString(tag_val));
   }
 
   return result ? Qtrue : Qfalse;
 }
 
 RB_FUNC(Material3D_RemovePass) {
-  auto* self_obj = GetSelfData<urge::Material3D>(self);
+  (void)GetSelfData<urge::Material3D>(self);
 
   CheckArgc(argc, 1);
   VALUE tag_val;
-  const char* tag_data;
-  size_t tag_size;
   ParseArgs(argc, argv, "o", &tag_val);
-  CheckString(tag_val, &tag_data, &tag_size);
+  tag_val = rb_obj_as_string(tag_val);
+  auto* self_obj = GetSelfData<urge::Material3D>(self);
 
   {
-    self_obj->RemovePass(std::string(tag_data, tag_size));
+    self_obj->RemovePass(CopyRubyString(tag_val));
   }
 
   return Qnil;
@@ -200,9 +183,7 @@ RB_FUNC(Material3D_Tags) {
     result = new std::vector<std::string>(self_obj->Tags());
   }
 
-  VALUE value = WrapVectorOf<std::string>(*result);
-  delete result;
-  return value;
+  return WrapOwnedVector(result);
 }
 
 RB_FUNC(Material3D_PassAt) {
@@ -221,10 +202,7 @@ RB_FUNC(Material3D_PassAt) {
       result->AddRef();
   }
 
-  VALUE value = WrapObject(result, kMaterialPass3DDataType);
-  if (result)
-    result->Release();
-  return value;
+  return WrapOwnedObject(result, kMaterialPass3DDataType);
 }
 
 void InitMaterial3DBindingAppend(VALUE klass);

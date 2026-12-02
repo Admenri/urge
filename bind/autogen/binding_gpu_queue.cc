@@ -53,43 +53,43 @@ RB_FUNC(GPUQueue_Submit) {
 }
 
 RB_FUNC(GPUQueue_WriteBuffer) {
-  auto* self_obj = GetSelfData<urge::GPUQueue>(self);
+  (void)GetSelfData<urge::GPUQueue>(self);
 
   CheckArgc(argc, 3);
   VALUE buffer_val, data_val;
   urge::GPUBuffer* buffer;
   uint64_t offset;
-  const char* data_data;
-  size_t data_size;
   ParseArgs(argc, argv, "opo", &buffer_val, &offset, &data_val);
+  (void)CheckObject<urge::GPUBuffer>(buffer_val, kGPUBufferDataType);
+  data_val = rb_obj_as_string(data_val);
+  auto* self_obj = GetSelfData<urge::GPUQueue>(self);
   buffer = CheckObject<urge::GPUBuffer>(buffer_val, kGPUBufferDataType);
-  CheckString(data_val, &data_data, &data_size);
 
   {
-    self_obj->WriteBuffer(buffer, offset, std::string(data_data, data_size));
+    self_obj->WriteBuffer(buffer, offset, CopyRubyString(data_val));
   }
 
   return Qnil;
 }
 
 RB_FUNC(GPUQueue_WriteTexture) {
-  auto* self_obj = GetSelfData<urge::GPUQueue>(self);
+  (void)GetSelfData<urge::GPUQueue>(self);
 
   if (argc == 7) {
     // write_texture(texture, mip_level, x, y, width, height, data)
     VALUE texture_val, data_val;
     urge::GPUTexture* texture;
     uint32_t mip_level, x, y, width, height;
-    const char* data_data;
-    size_t data_size;
     ParseArgs(argc, argv, "ouuuuuo", &texture_val, &mip_level, &x, &y, &width,
         &height, &data_val);
+    (void)CheckObject<urge::GPUTexture>(texture_val, kGPUTextureDataType);
+    data_val = rb_obj_as_string(data_val);
+    auto* self_obj = GetSelfData<urge::GPUQueue>(self);
     texture = CheckObject<urge::GPUTexture>(texture_val, kGPUTextureDataType);
-    CheckString(data_val, &data_data, &data_size);
 
     {
       self_obj->WriteTexture(texture, mip_level, x, y, width, height,
-          std::string(data_data, data_size));
+          CopyRubyString(data_val));
     }
 
     return Qnil;
@@ -98,16 +98,16 @@ RB_FUNC(GPUQueue_WriteTexture) {
     VALUE texture_val, data_val;
     urge::GPUTexture* texture;
     uint32_t mip_level, x, y, width, height, bytes_per_row;
-    const char* data_data;
-    size_t data_size;
     ParseArgs(argc, argv, "ouuuuuou", &texture_val, &mip_level, &x, &y, &width,
         &height, &data_val, &bytes_per_row);
+    (void)CheckObject<urge::GPUTexture>(texture_val, kGPUTextureDataType);
+    data_val = rb_obj_as_string(data_val);
+    auto* self_obj = GetSelfData<urge::GPUQueue>(self);
     texture = CheckObject<urge::GPUTexture>(texture_val, kGPUTextureDataType);
-    CheckString(data_val, &data_data, &data_size);
 
     {
       self_obj->WriteTexture(texture, mip_level, x, y, width, height,
-          std::string(data_data, data_size), bytes_per_row);
+          CopyRubyString(data_val), bytes_per_row);
     }
 
     return Qnil;
@@ -116,16 +116,16 @@ RB_FUNC(GPUQueue_WriteTexture) {
     VALUE texture_val, data_val;
     urge::GPUTexture* texture;
     uint32_t mip_level, x, y, width, height, bytes_per_row, rows_per_image;
-    const char* data_data;
-    size_t data_size;
     ParseArgs(argc, argv, "ouuuuuouu", &texture_val, &mip_level, &x, &y, &width,
         &height, &data_val, &bytes_per_row, &rows_per_image);
+    (void)CheckObject<urge::GPUTexture>(texture_val, kGPUTextureDataType);
+    data_val = rb_obj_as_string(data_val);
+    auto* self_obj = GetSelfData<urge::GPUQueue>(self);
     texture = CheckObject<urge::GPUTexture>(texture_val, kGPUTextureDataType);
-    CheckString(data_val, &data_data, &data_size);
 
     {
       self_obj->WriteTexture(texture, mip_level, x, y, width, height,
-          std::string(data_data, data_size), bytes_per_row, rows_per_image);
+          CopyRubyString(data_val), bytes_per_row, rows_per_image);
     }
 
     return Qnil;

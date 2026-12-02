@@ -48,11 +48,12 @@ Uint32 MapColor(SDL_Surface* surface, const RefPtr<Color>& color) {
 
 }
 
-Image::Image(SDL_Surface* image) : image_(image) {}
-
-Image::Image(int32_t width, int32_t height) {
-  image_ = SDL_CreateSurface(width, height, kInternalPixelFormat);
+Image::Image(SDL_Surface* image) : image_(image) {
+  memory_usage_.Set(OwnedResourceBytes());
 }
+
+Image::Image(int32_t width, int32_t height)
+    : Image(SDL_CreateSurface(width, height, kInternalPixelFormat)) {}
 
 Image::Image(URGE_EXCEPT, std::string filename) {
   IOService::Get().OpenRead(exception_state, filename,
@@ -70,11 +71,11 @@ Image::Image(URGE_EXCEPT, std::string filename) {
     SDL_DestroySurface(image_);
     image_ = converted_image;
   }
+  memory_usage_.Set(OwnedResourceBytes());
 }
 
-Image::Image(RefPtr<Image> other) {
-  image_ = SDL_ConvertSurface(other->image_, kInternalPixelFormat);
-}
+Image::Image(RefPtr<Image> other)
+    : Image(SDL_ConvertSurface(other->image_, kInternalPixelFormat)) {}
 
 Image::~Image() {
   Disposable::Dispose();
@@ -312,6 +313,7 @@ void Image::SaveFile(URGE_EXCEPT, std::string filename) {
 void Image::DisposeObject() {
   SDL_DestroySurface(image_);
   image_ = nullptr;
+  memory_usage_.Set(0);
 }
 
 }

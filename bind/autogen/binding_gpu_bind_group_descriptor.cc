@@ -38,6 +38,7 @@ namespace binding {
 RB_DEF_TYPE_INHERIT(GPUBindGroupDescriptor, GPUObject);
 
 RB_FUNC(GPUBindGroupDescriptor_initialize) {
+  CheckInitializer(self, kGPUBindGroupDescriptorDataType);
 
   urge::GPUBindGroupDescriptor* result = nullptr;
 
@@ -48,10 +49,7 @@ RB_FUNC(GPUBindGroupDescriptor_initialize) {
       result->AddRef();
   }
 
-  VALUE object = SetupSelfData(self, result);
-  if (result)
-    result->Release();
-  return object;
+  return AttachOwnedObject(self, result, kGPUBindGroupDescriptorDataType);
 }
 
 RB_FUNC(GPUBindGroupDescriptor_GetLabel) {
@@ -64,25 +62,20 @@ RB_FUNC(GPUBindGroupDescriptor_GetLabel) {
     result = new std::string(self_obj->GetLabel());
   }
 
-  VALUE value = rb_enc_str_new(
-      result->data(), static_cast<long>(result->size()),
-      rb_utf8_encoding());
-  delete result;
-  return value;
+  return WrapOwnedString(result, false);
 }
 
 RB_FUNC(GPUBindGroupDescriptor_SetLabel) {
-  auto* self_obj = GetSelfData<urge::GPUBindGroupDescriptor>(self);
+  (void)GetSelfData<urge::GPUBindGroupDescriptor>(self);
 
   CheckArgc(argc, 1);
   VALUE value_val;
-  const char* value_data;
-  size_t value_size;
   ParseArgs(argc, argv, "o", &value_val);
-  CheckString(value_val, &value_data, &value_size);
+  value_val = rb_obj_as_string(value_val);
+  auto* self_obj = GetSelfData<urge::GPUBindGroupDescriptor>(self);
 
   {
-    self_obj->SetLabel(std::string(value_data, value_size));
+    self_obj->SetLabel(CopyRubyString(value_val));
   }
 
   return Qnil;

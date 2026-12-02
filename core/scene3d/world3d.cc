@@ -89,6 +89,11 @@ World3D::~World3D() {
 
 void World3D::DisposeObject() {
   Node::DisposeObject();
+  texture_group_ = nullptr;
+  quad_group_ = nullptr;
+  quad_uniform_ = nullptr;
+  quad_pipeline_ = nullptr;
+  sampler_ = nullptr;
   context_.reset();
   target_.reset();
   default_graph_.reset();

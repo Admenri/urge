@@ -34,6 +34,7 @@ namespace binding {
 RB_DEF_TYPE_INHERIT(GPUBindGroupLayoutDescriptor, GPUObject);
 
 RB_FUNC(GPUBindGroupLayoutDescriptor_initialize) {
+  CheckInitializer(self, kGPUBindGroupLayoutDescriptorDataType);
 
   urge::GPUBindGroupLayoutDescriptor* result = nullptr;
 
@@ -44,10 +45,7 @@ RB_FUNC(GPUBindGroupLayoutDescriptor_initialize) {
       result->AddRef();
   }
 
-  VALUE object = SetupSelfData(self, result);
-  if (result)
-    result->Release();
-  return object;
+  return AttachOwnedObject(self, result, kGPUBindGroupLayoutDescriptorDataType);
 }
 
 RB_FUNC(GPUBindGroupLayoutDescriptor_GetLabel) {
@@ -60,25 +58,20 @@ RB_FUNC(GPUBindGroupLayoutDescriptor_GetLabel) {
     result = new std::string(self_obj->GetLabel());
   }
 
-  VALUE value = rb_enc_str_new(
-      result->data(), static_cast<long>(result->size()),
-      rb_utf8_encoding());
-  delete result;
-  return value;
+  return WrapOwnedString(result, false);
 }
 
 RB_FUNC(GPUBindGroupLayoutDescriptor_SetLabel) {
-  auto* self_obj = GetSelfData<urge::GPUBindGroupLayoutDescriptor>(self);
+  (void)GetSelfData<urge::GPUBindGroupLayoutDescriptor>(self);
 
   CheckArgc(argc, 1);
   VALUE value_val;
-  const char* value_data;
-  size_t value_size;
   ParseArgs(argc, argv, "o", &value_val);
-  CheckString(value_val, &value_data, &value_size);
+  value_val = rb_obj_as_string(value_val);
+  auto* self_obj = GetSelfData<urge::GPUBindGroupLayoutDescriptor>(self);
 
   {
-    self_obj->SetLabel(std::string(value_data, value_size));
+    self_obj->SetLabel(CopyRubyString(value_val));
   }
 
   return Qnil;
@@ -99,12 +92,13 @@ RB_FUNC(GPUBindGroupLayoutDescriptor_AddUniform) {
 }
 
 RB_FUNC(GPUBindGroupLayoutDescriptor_AddStorage) {
-  auto* self_obj = GetSelfData<urge::GPUBindGroupLayoutDescriptor>(self);
+  (void)GetSelfData<urge::GPUBindGroupLayoutDescriptor>(self);
 
   if (argc == 2) {
     // add_storage(binding, visibility)
     uint32_t binding, visibility;
     ParseArgs(argc, argv, "uu", &binding, &visibility);
+    auto* self_obj = GetSelfData<urge::GPUBindGroupLayoutDescriptor>(self);
 
     {
       self_obj->AddStorage(binding, visibility);
@@ -116,6 +110,7 @@ RB_FUNC(GPUBindGroupLayoutDescriptor_AddStorage) {
     uint32_t binding, visibility;
     bool read_only;
     ParseArgs(argc, argv, "uub", &binding, &visibility, &read_only);
+    auto* self_obj = GetSelfData<urge::GPUBindGroupLayoutDescriptor>(self);
 
     {
       self_obj->AddStorage(binding, visibility, read_only);

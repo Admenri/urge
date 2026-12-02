@@ -35,6 +35,7 @@ namespace binding {
 RB_DEF_TYPE(Mesh3D);
 
 RB_FUNC(Mesh3D_initialize) {
+  CheckInitializer(self, kMesh3DDataType);
 
   urge::Mesh3D* result = nullptr;
 
@@ -45,10 +46,7 @@ RB_FUNC(Mesh3D_initialize) {
       result->AddRef();
   }
 
-  VALUE object = SetupSelfData(self, result);
-  if (result)
-    result->Release();
-  return object;
+  return AttachOwnedObject(self, result, kMesh3DDataType);
 }
 
 RB_FUNC(Mesh3D_SetVertices) {
@@ -255,9 +253,7 @@ RB_FUNC(Mesh3D_BoundsCenter) {
     result = new std::vector<float>(self_obj->BoundsCenter());
   }
 
-  VALUE value = WrapVectorOf<float>(*result);
-  delete result;
-  return value;
+  return WrapOwnedVector(result);
 }
 
 RB_FUNC(Mesh3D_BoundsMin) {
@@ -270,9 +266,7 @@ RB_FUNC(Mesh3D_BoundsMin) {
     result = new std::vector<float>(self_obj->BoundsMin());
   }
 
-  VALUE value = WrapVectorOf<float>(*result);
-  delete result;
-  return value;
+  return WrapOwnedVector(result);
 }
 
 RB_FUNC(Mesh3D_BoundsMax) {
@@ -285,9 +279,7 @@ RB_FUNC(Mesh3D_BoundsMax) {
     result = new std::vector<float>(self_obj->BoundsMax());
   }
 
-  VALUE value = WrapVectorOf<float>(*result);
-  delete result;
-  return value;
+  return WrapOwnedVector(result);
 }
 
 RB_FUNC(Mesh3D_BoundsRadius) {

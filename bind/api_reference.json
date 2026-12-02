@@ -3,7 +3,7 @@
     "title": "URGE Binding IR",
     "generator": "bind/gen_api_json.py",
     "rules": "bind/Bindgen.md",
-    "generated_at": "2026-11-27T11:23:30Z",
+    "generated_at": "2026-12-02T09:59:35Z",
     "source_headers": [
       "core/audio/audio.h",
       "core/audio/audio_service.h",
@@ -23,6 +23,7 @@
       "core/common/exception.h",
       "core/common/inirw.h",
       "core/common/logger.h",
+      "core/common/native_memory_usage.h",
       "core/common/object.h",
       "core/common/refptr.h",
       "core/common/table.h",
@@ -720,7 +721,7 @@
         {
           "name": "TEXTURE_TRANSIENT_ATTACHMENT",
           "cpp_name": "TextureTransientAttachment",
-          "value": "static_cast<uint32_t>(wgpu::TextureUsage::TransientAttachment)"
+          "value": "detail::TransientAttachmentUsage<wgpu::TextureUsage>()"
         },
         {
           "name": "LOAD",
@@ -2009,7 +2010,7 @@
         }
       ],
       "unsupported": [],
-      "export": "core/graphics/gpu.h:1121-1703",
+      "export": "core/graphics/gpu.h:1132-1714",
       "cpp_name": "GPU",
       "cpp_parent": "Singleton",
       "header": "core/graphics/gpu.h",
@@ -2027,7 +2028,7 @@
           "params": [],
           "has_exception": false,
           "header_annotation": false,
-          "export": "core/graphics/gpu.h:1121-1703"
+          "export": "core/graphics/gpu.h:1132-1714"
         },
         {
           "ruby_name": "create_buffer",
@@ -2045,7 +2046,7 @@
           ],
           "has_exception": false,
           "header_annotation": false,
-          "export": "core/graphics/gpu.h:1121-1703"
+          "export": "core/graphics/gpu.h:1132-1714"
         },
         {
           "ruby_name": "create_texture",
@@ -2063,7 +2064,7 @@
           ],
           "has_exception": false,
           "header_annotation": false,
-          "export": "core/graphics/gpu.h:1121-1703"
+          "export": "core/graphics/gpu.h:1132-1714"
         },
         {
           "ruby_name": "create_sampler",
@@ -2081,7 +2082,7 @@
           ],
           "has_exception": false,
           "header_annotation": false,
-          "export": "core/graphics/gpu.h:1121-1703"
+          "export": "core/graphics/gpu.h:1132-1714"
         },
         {
           "ruby_name": "create_shader_module",
@@ -2099,7 +2100,7 @@
           ],
           "has_exception": false,
           "header_annotation": false,
-          "export": "core/graphics/gpu.h:1121-1703"
+          "export": "core/graphics/gpu.h:1132-1714"
         },
         {
           "ruby_name": "create_bind_group_layout",
@@ -2117,7 +2118,7 @@
           ],
           "has_exception": false,
           "header_annotation": false,
-          "export": "core/graphics/gpu.h:1121-1703"
+          "export": "core/graphics/gpu.h:1132-1714"
         },
         {
           "ruby_name": "create_pipeline_layout",
@@ -2135,7 +2136,7 @@
           ],
           "has_exception": false,
           "header_annotation": false,
-          "export": "core/graphics/gpu.h:1121-1703"
+          "export": "core/graphics/gpu.h:1132-1714"
         },
         {
           "ruby_name": "create_bind_group",
@@ -2153,7 +2154,7 @@
           ],
           "has_exception": false,
           "header_annotation": false,
-          "export": "core/graphics/gpu.h:1121-1703"
+          "export": "core/graphics/gpu.h:1132-1714"
         },
         {
           "ruby_name": "create_render_pipeline",
@@ -2171,7 +2172,7 @@
           ],
           "has_exception": false,
           "header_annotation": false,
-          "export": "core/graphics/gpu.h:1121-1703"
+          "export": "core/graphics/gpu.h:1132-1714"
         },
         {
           "ruby_name": "create_compute_pipeline",
@@ -2189,7 +2190,7 @@
           ],
           "has_exception": false,
           "header_annotation": false,
-          "export": "core/graphics/gpu.h:1121-1703"
+          "export": "core/graphics/gpu.h:1132-1714"
         },
         {
           "ruby_name": "create_query_set",
@@ -2207,7 +2208,7 @@
           ],
           "has_exception": false,
           "header_annotation": false,
-          "export": "core/graphics/gpu.h:1121-1703"
+          "export": "core/graphics/gpu.h:1132-1714"
         },
         {
           "ruby_name": "create_command_encoder",
@@ -2219,14 +2220,14 @@
           "params": [],
           "has_exception": false,
           "header_annotation": false,
-          "export": "core/graphics/gpu.h:1121-1703"
+          "export": "core/graphics/gpu.h:1132-1714"
         }
       ]
     },
     {
       "constants": [],
       "unsupported": [],
-      "export": "core/graphics/graphics.h:59-119",
+      "export": "core/graphics/graphics.h:61-122",
       "cpp_name": "Graphics",
       "cpp_parent": "Singleton",
       "header": "core/graphics/graphics.h",
@@ -2244,7 +2245,7 @@
           "params": [],
           "has_exception": true,
           "header_annotation": false,
-          "export": "core/graphics/graphics.h:59-119"
+          "export": "core/graphics/graphics.h:61-122"
         },
         {
           "ruby_name": "wait",
@@ -2262,7 +2263,7 @@
           ],
           "has_exception": true,
           "header_annotation": false,
-          "export": "core/graphics/graphics.h:59-119"
+          "export": "core/graphics/graphics.h:61-122"
         },
         {
           "ruby_name": "fadein",
@@ -2280,7 +2281,7 @@
           ],
           "has_exception": true,
           "header_annotation": false,
-          "export": "core/graphics/graphics.h:59-119"
+          "export": "core/graphics/graphics.h:61-122"
         },
         {
           "ruby_name": "fadeout",
@@ -2298,7 +2299,7 @@
           ],
           "has_exception": true,
           "header_annotation": false,
-          "export": "core/graphics/graphics.h:59-119"
+          "export": "core/graphics/graphics.h:61-122"
         },
         {
           "ruby_name": "freeze",
@@ -2310,7 +2311,7 @@
           "params": [],
           "has_exception": true,
           "header_annotation": false,
-          "export": "core/graphics/graphics.h:59-119"
+          "export": "core/graphics/graphics.h:61-122"
         },
         {
           "ruby_name": "transition",
@@ -2338,7 +2339,7 @@
           ],
           "has_exception": true,
           "header_annotation": false,
-          "export": "core/graphics/graphics.h:59-119"
+          "export": "core/graphics/graphics.h:61-122"
         },
         {
           "ruby_name": "transition_bitmap",
@@ -2366,7 +2367,7 @@
           ],
           "has_exception": true,
           "header_annotation": false,
-          "export": "core/graphics/graphics.h:59-119"
+          "export": "core/graphics/graphics.h:61-122"
         },
         {
           "ruby_name": "snap_to_bitmap",
@@ -2378,7 +2379,7 @@
           "params": [],
           "has_exception": true,
           "header_annotation": false,
-          "export": "core/graphics/graphics.h:59-119"
+          "export": "core/graphics/graphics.h:61-122"
         },
         {
           "ruby_name": "frame_reset",
@@ -2390,7 +2391,7 @@
           "params": [],
           "has_exception": false,
           "header_annotation": false,
-          "export": "core/graphics/graphics.h:59-119"
+          "export": "core/graphics/graphics.h:61-122"
         },
         {
           "ruby_name": "width",
@@ -2402,7 +2403,7 @@
           "params": [],
           "has_exception": false,
           "header_annotation": false,
-          "export": "core/graphics/graphics.h:59-119"
+          "export": "core/graphics/graphics.h:61-122"
         },
         {
           "ruby_name": "height",
@@ -2414,7 +2415,7 @@
           "params": [],
           "has_exception": false,
           "header_annotation": false,
-          "export": "core/graphics/graphics.h:59-119"
+          "export": "core/graphics/graphics.h:61-122"
         },
         {
           "ruby_name": "resize_screen",
@@ -2437,7 +2438,7 @@
           ],
           "has_exception": true,
           "header_annotation": false,
-          "export": "core/graphics/graphics.h:59-119"
+          "export": "core/graphics/graphics.h:61-122"
         },
         {
           "ruby_name": "play_movie",
@@ -2455,7 +2456,7 @@
           ],
           "has_exception": true,
           "header_annotation": false,
-          "export": "core/graphics/graphics.h:59-119"
+          "export": "core/graphics/graphics.h:61-122"
         },
         {
           "ruby_name": "root_node",
@@ -2467,7 +2468,7 @@
           "params": [],
           "has_exception": false,
           "header_annotation": true,
-          "export": "core/graphics/graphics.h:59-119"
+          "export": "core/graphics/graphics.h:61-122"
         },
         {
           "ruby_name": "frame_rate",
@@ -2480,7 +2481,7 @@
           "header_annotation": false,
           "attr": true,
           "attr_value_type": "int32_t",
-          "export": "core/graphics/graphics.h:59-119"
+          "export": "core/graphics/graphics.h:61-122"
         },
         {
           "ruby_name": "frame_rate=",
@@ -2500,7 +2501,7 @@
           "attr": true,
           "setter": true,
           "attr_value_type": "int32_t",
-          "export": "core/graphics/graphics.h:59-119"
+          "export": "core/graphics/graphics.h:61-122"
         },
         {
           "ruby_name": "frame_count",
@@ -2513,7 +2514,7 @@
           "header_annotation": false,
           "attr": true,
           "attr_value_type": "int32_t",
-          "export": "core/graphics/graphics.h:59-119"
+          "export": "core/graphics/graphics.h:61-122"
         },
         {
           "ruby_name": "frame_count=",
@@ -2533,7 +2534,7 @@
           "attr": true,
           "setter": true,
           "attr_value_type": "int32_t",
-          "export": "core/graphics/graphics.h:59-119"
+          "export": "core/graphics/graphics.h:61-122"
         },
         {
           "ruby_name": "brightness",
@@ -2546,7 +2547,7 @@
           "header_annotation": false,
           "attr": true,
           "attr_value_type": "int32_t",
-          "export": "core/graphics/graphics.h:59-119"
+          "export": "core/graphics/graphics.h:61-122"
         },
         {
           "ruby_name": "brightness=",
@@ -2566,7 +2567,7 @@
           "attr": true,
           "setter": true,
           "attr_value_type": "int32_t",
-          "export": "core/graphics/graphics.h:59-119"
+          "export": "core/graphics/graphics.h:61-122"
         },
         {
           "ruby_name": "frame_skip",
@@ -2579,7 +2580,7 @@
           "header_annotation": false,
           "attr": true,
           "attr_value_type": "bool",
-          "export": "core/graphics/graphics.h:59-119"
+          "export": "core/graphics/graphics.h:61-122"
         },
         {
           "ruby_name": "frame_skip=",
@@ -2599,7 +2600,7 @@
           "attr": true,
           "setter": true,
           "attr_value_type": "bool",
-          "export": "core/graphics/graphics.h:59-119"
+          "export": "core/graphics/graphics.h:61-122"
         },
         {
           "ruby_name": "fullscreen",
@@ -2612,7 +2613,7 @@
           "header_annotation": false,
           "attr": true,
           "attr_value_type": "bool",
-          "export": "core/graphics/graphics.h:59-119"
+          "export": "core/graphics/graphics.h:61-122"
         },
         {
           "ruby_name": "fullscreen=",
@@ -2632,7 +2633,7 @@
           "attr": true,
           "setter": true,
           "attr_value_type": "bool",
-          "export": "core/graphics/graphics.h:59-119"
+          "export": "core/graphics/graphics.h:61-122"
         },
         {
           "ruby_name": "v_sync",
@@ -2645,7 +2646,7 @@
           "header_annotation": false,
           "attr": true,
           "attr_value_type": "bool",
-          "export": "core/graphics/graphics.h:59-119"
+          "export": "core/graphics/graphics.h:61-122"
         },
         {
           "ruby_name": "v_sync=",
@@ -2665,7 +2666,7 @@
           "attr": true,
           "setter": true,
           "attr_value_type": "bool",
-          "export": "core/graphics/graphics.h:59-119"
+          "export": "core/graphics/graphics.h:61-122"
         }
       ]
     },
@@ -3480,7 +3481,7 @@
     {
       "constants": [],
       "unsupported": [],
-      "export": "core/network/network.h:180-200",
+      "export": "core/network/network.h:176-196",
       "cpp_name": "Network",
       "cpp_parent": "Singleton",
       "header": "core/network/network.h",
@@ -3498,7 +3499,7 @@
           "params": [],
           "has_exception": false,
           "header_annotation": false,
-          "export": "core/network/network.h:180-200"
+          "export": "core/network/network.h:176-196"
         },
         {
           "ruby_name": "websocket",
@@ -3521,7 +3522,7 @@
           ],
           "has_exception": true,
           "header_annotation": true,
-          "export": "core/network/network.h:180-200"
+          "export": "core/network/network.h:176-196"
         },
         {
           "ruby_name": "fetch",
@@ -3554,7 +3555,7 @@
           ],
           "has_exception": true,
           "header_annotation": true,
-          "export": "core/network/network.h:180-200"
+          "export": "core/network/network.h:176-196"
         },
         {
           "ruby_name": "timeout",
@@ -3567,7 +3568,7 @@
           "header_annotation": false,
           "attr": true,
           "attr_value_type": "int32_t",
-          "export": "core/network/network.h:180-200"
+          "export": "core/network/network.h:176-196"
         },
         {
           "ruby_name": "timeout=",
@@ -3587,7 +3588,7 @@
           "attr": true,
           "setter": true,
           "attr_value_type": "int32_t",
-          "export": "core/network/network.h:180-200"
+          "export": "core/network/network.h:176-196"
         },
         {
           "ruby_name": "max_events",
@@ -3600,7 +3601,7 @@
           "header_annotation": false,
           "attr": true,
           "attr_value_type": "int32_t",
-          "export": "core/network/network.h:180-200"
+          "export": "core/network/network.h:176-196"
         },
         {
           "ruby_name": "max_events=",
@@ -3620,7 +3621,7 @@
           "attr": true,
           "setter": true,
           "attr_value_type": "int32_t",
-          "export": "core/network/network.h:180-200"
+          "export": "core/network/network.h:176-196"
         }
       ]
     },
@@ -8541,7 +8542,7 @@
         {
           "params": [],
           "has_exception": false,
-          "export": "core/scene3d/node3d.h:37-104"
+          "export": "core/scene3d/node3d.h:40-107"
         }
       ],
       "initialize_copy": null,
@@ -8556,7 +8557,7 @@
           "params": [],
           "has_exception": false,
           "header_annotation": true,
-          "export": "core/scene3d/node3d.h:37-104"
+          "export": "core/scene3d/node3d.h:40-107"
         },
         {
           "ruby_name": "parent=",
@@ -8574,7 +8575,7 @@
           ],
           "has_exception": false,
           "header_annotation": true,
-          "export": "core/scene3d/node3d.h:37-104"
+          "export": "core/scene3d/node3d.h:40-107"
         },
         {
           "ruby_name": "add_child",
@@ -8592,7 +8593,7 @@
           ],
           "has_exception": false,
           "header_annotation": false,
-          "export": "core/scene3d/node3d.h:37-104"
+          "export": "core/scene3d/node3d.h:40-107"
         },
         {
           "ruby_name": "remove_child",
@@ -8610,7 +8611,7 @@
           ],
           "has_exception": false,
           "header_annotation": false,
-          "export": "core/scene3d/node3d.h:37-104"
+          "export": "core/scene3d/node3d.h:40-107"
         },
         {
           "ruby_name": "child_count",
@@ -8622,7 +8623,7 @@
           "params": [],
           "has_exception": false,
           "header_annotation": false,
-          "export": "core/scene3d/node3d.h:37-104"
+          "export": "core/scene3d/node3d.h:40-107"
         },
         {
           "ruby_name": "child_at",
@@ -8640,7 +8641,7 @@
           ],
           "has_exception": false,
           "header_annotation": false,
-          "export": "core/scene3d/node3d.h:37-104"
+          "export": "core/scene3d/node3d.h:40-107"
         },
         {
           "ruby_name": "world_matrix",
@@ -8652,7 +8653,7 @@
           "params": [],
           "has_exception": false,
           "header_annotation": true,
-          "export": "core/scene3d/node3d.h:37-104"
+          "export": "core/scene3d/node3d.h:40-107"
         }
       ],
       "attributes": [
@@ -8666,7 +8667,7 @@
           "override": false,
           "has_exception": false,
           "header_annotation": false,
-          "export": "core/scene3d/node3d.h:37-104"
+          "export": "core/scene3d/node3d.h:40-107"
         },
         {
           "name": "rotation",
@@ -8678,7 +8679,7 @@
           "override": false,
           "has_exception": false,
           "header_annotation": false,
-          "export": "core/scene3d/node3d.h:37-104"
+          "export": "core/scene3d/node3d.h:40-107"
         },
         {
           "name": "scale",
@@ -8690,7 +8691,7 @@
           "override": false,
           "has_exception": false,
           "header_annotation": false,
-          "export": "core/scene3d/node3d.h:37-104"
+          "export": "core/scene3d/node3d.h:40-107"
         },
         {
           "name": "visible",
@@ -8702,7 +8703,7 @@
           "override": false,
           "has_exception": false,
           "header_annotation": false,
-          "export": "core/scene3d/node3d.h:37-104"
+          "export": "core/scene3d/node3d.h:40-107"
         },
         {
           "name": "layers",
@@ -8714,7 +8715,7 @@
           "override": false,
           "has_exception": false,
           "header_annotation": true,
-          "export": "core/scene3d/node3d.h:37-104"
+          "export": "core/scene3d/node3d.h:40-107"
         }
       ],
       "data_attributes": [],
@@ -8728,7 +8729,7 @@
       "equal": false,
       "index": null,
       "unsupported": [],
-      "export": "core/scene3d/node3d.h:37-104",
+      "export": "core/scene3d/node3d.h:40-107",
       "cpp_name": "Node3D",
       "cpp_parent": "Object",
       "header": "core/scene3d/node3d.h",
@@ -14351,7 +14352,7 @@
             }
           ],
           "has_exception": true,
-          "export": "core/canvas/bitmap.h:45-162"
+          "export": "core/canvas/bitmap.h:46-163"
         },
         {
           "params": [
@@ -14367,7 +14368,7 @@
             }
           ],
           "has_exception": true,
-          "export": "core/canvas/bitmap.h:45-162"
+          "export": "core/canvas/bitmap.h:46-163"
         }
       ],
       "initialize_copy": {
@@ -14379,7 +14380,7 @@
           }
         ],
         "has_exception": true,
-        "export": "core/canvas/bitmap.h:45-162"
+        "export": "core/canvas/bitmap.h:46-163"
       },
       "instance_methods": [
         {
@@ -14392,7 +14393,7 @@
           "params": [],
           "has_exception": false,
           "header_annotation": false,
-          "export": "core/canvas/bitmap.h:45-162"
+          "export": "core/canvas/bitmap.h:46-163"
         },
         {
           "ruby_name": "height",
@@ -14404,7 +14405,7 @@
           "params": [],
           "has_exception": false,
           "header_annotation": false,
-          "export": "core/canvas/bitmap.h:45-162"
+          "export": "core/canvas/bitmap.h:46-163"
         },
         {
           "ruby_name": "rect",
@@ -14416,7 +14417,7 @@
           "params": [],
           "has_exception": false,
           "header_annotation": true,
-          "export": "core/canvas/bitmap.h:45-162"
+          "export": "core/canvas/bitmap.h:46-163"
         },
         {
           "ruby_name": "blt",
@@ -14459,7 +14460,7 @@
           ],
           "has_exception": true,
           "header_annotation": false,
-          "export": "core/canvas/bitmap.h:45-162"
+          "export": "core/canvas/bitmap.h:46-163"
         },
         {
           "ruby_name": "stretch_blt",
@@ -14497,7 +14498,7 @@
           ],
           "has_exception": true,
           "header_annotation": false,
-          "export": "core/canvas/bitmap.h:45-162"
+          "export": "core/canvas/bitmap.h:46-163"
         },
         {
           "ruby_name": "mask_blt",
@@ -14535,7 +14536,7 @@
           ],
           "has_exception": true,
           "header_annotation": false,
-          "export": "core/canvas/bitmap.h:45-162"
+          "export": "core/canvas/bitmap.h:46-163"
         },
         {
           "ruby_name": "fill_rect",
@@ -14573,7 +14574,7 @@
           ],
           "has_exception": true,
           "header_annotation": false,
-          "export": "core/canvas/bitmap.h:45-162"
+          "export": "core/canvas/bitmap.h:46-163"
         },
         {
           "ruby_name": "fill_rect",
@@ -14596,7 +14597,7 @@
           ],
           "has_exception": true,
           "header_annotation": false,
-          "export": "core/canvas/bitmap.h:45-162"
+          "export": "core/canvas/bitmap.h:46-163"
         },
         {
           "ruby_name": "gradient_fill_rect",
@@ -14644,7 +14645,7 @@
           ],
           "has_exception": true,
           "header_annotation": false,
-          "export": "core/canvas/bitmap.h:45-162"
+          "export": "core/canvas/bitmap.h:46-163"
         },
         {
           "ruby_name": "gradient_fill_rect",
@@ -14677,7 +14678,7 @@
           ],
           "has_exception": true,
           "header_annotation": false,
-          "export": "core/canvas/bitmap.h:45-162"
+          "export": "core/canvas/bitmap.h:46-163"
         },
         {
           "ruby_name": "clear",
@@ -14689,7 +14690,7 @@
           "params": [],
           "has_exception": true,
           "header_annotation": false,
-          "export": "core/canvas/bitmap.h:45-162"
+          "export": "core/canvas/bitmap.h:46-163"
         },
         {
           "ruby_name": "clear_rect",
@@ -14722,7 +14723,7 @@
           ],
           "has_exception": true,
           "header_annotation": false,
-          "export": "core/canvas/bitmap.h:45-162"
+          "export": "core/canvas/bitmap.h:46-163"
         },
         {
           "ruby_name": "clear_rect",
@@ -14740,7 +14741,7 @@
           ],
           "has_exception": true,
           "header_annotation": false,
-          "export": "core/canvas/bitmap.h:45-162"
+          "export": "core/canvas/bitmap.h:46-163"
         },
         {
           "ruby_name": "get_pixel",
@@ -14763,7 +14764,7 @@
           ],
           "has_exception": true,
           "header_annotation": false,
-          "export": "core/canvas/bitmap.h:45-162"
+          "export": "core/canvas/bitmap.h:46-163"
         },
         {
           "ruby_name": "set_pixel",
@@ -14791,7 +14792,7 @@
           ],
           "has_exception": true,
           "header_annotation": false,
-          "export": "core/canvas/bitmap.h:45-162"
+          "export": "core/canvas/bitmap.h:46-163"
         },
         {
           "ruby_name": "hue_change",
@@ -14809,7 +14810,7 @@
           ],
           "has_exception": true,
           "header_annotation": false,
-          "export": "core/canvas/bitmap.h:45-162"
+          "export": "core/canvas/bitmap.h:46-163"
         },
         {
           "ruby_name": "blur",
@@ -14821,7 +14822,7 @@
           "params": [],
           "has_exception": true,
           "header_annotation": false,
-          "export": "core/canvas/bitmap.h:45-162"
+          "export": "core/canvas/bitmap.h:46-163"
         },
         {
           "ruby_name": "radial_blur",
@@ -14844,7 +14845,7 @@
           ],
           "has_exception": true,
           "header_annotation": false,
-          "export": "core/canvas/bitmap.h:45-162"
+          "export": "core/canvas/bitmap.h:46-163"
         },
         {
           "ruby_name": "draw_text",
@@ -14887,7 +14888,7 @@
           ],
           "has_exception": true,
           "header_annotation": false,
-          "export": "core/canvas/bitmap.h:45-162"
+          "export": "core/canvas/bitmap.h:46-163"
         },
         {
           "ruby_name": "draw_text",
@@ -14915,7 +14916,7 @@
           ],
           "has_exception": true,
           "header_annotation": false,
-          "export": "core/canvas/bitmap.h:45-162"
+          "export": "core/canvas/bitmap.h:46-163"
         },
         {
           "ruby_name": "text_size",
@@ -14933,7 +14934,7 @@
           ],
           "has_exception": true,
           "header_annotation": false,
-          "export": "core/canvas/bitmap.h:45-162"
+          "export": "core/canvas/bitmap.h:46-163"
         },
         {
           "ruby_name": "texture_view",
@@ -14945,7 +14946,7 @@
           "params": [],
           "has_exception": false,
           "header_annotation": true,
-          "export": "core/canvas/bitmap.h:45-162"
+          "export": "core/canvas/bitmap.h:46-163"
         },
         {
           "ruby_name": "texture",
@@ -14957,7 +14958,7 @@
           "params": [],
           "has_exception": false,
           "header_annotation": true,
-          "export": "core/canvas/bitmap.h:45-162"
+          "export": "core/canvas/bitmap.h:46-163"
         },
         {
           "ruby_name": "depth_stencil_view",
@@ -14969,7 +14970,7 @@
           "params": [],
           "has_exception": false,
           "header_annotation": true,
-          "export": "core/canvas/bitmap.h:45-162"
+          "export": "core/canvas/bitmap.h:46-163"
         },
         {
           "ruby_name": "to_image",
@@ -14981,7 +14982,7 @@
           "params": [],
           "has_exception": true,
           "header_annotation": false,
-          "export": "core/canvas/bitmap.h:45-162"
+          "export": "core/canvas/bitmap.h:46-163"
         },
         {
           "ruby_name": "update_with_image",
@@ -14999,7 +15000,7 @@
           ],
           "has_exception": true,
           "header_annotation": false,
-          "export": "core/canvas/bitmap.h:45-162"
+          "export": "core/canvas/bitmap.h:46-163"
         }
       ],
       "attributes": [
@@ -15013,7 +15014,7 @@
           "override": false,
           "has_exception": false,
           "header_annotation": false,
-          "export": "core/canvas/bitmap.h:45-162"
+          "export": "core/canvas/bitmap.h:46-163"
         },
         {
           "name": "sampler",
@@ -15025,7 +15026,7 @@
           "override": false,
           "has_exception": false,
           "header_annotation": false,
-          "export": "core/canvas/bitmap.h:45-162"
+          "export": "core/canvas/bitmap.h:46-163"
         }
       ],
       "data_attributes": [],
@@ -15046,7 +15047,7 @@
           ],
           "has_exception": true,
           "header_annotation": false,
-          "export": "core/canvas/bitmap.h:45-162"
+          "export": "core/canvas/bitmap.h:46-163"
         }
       ],
       "class_attributes": [],
@@ -15058,7 +15059,7 @@
       "equal": false,
       "index": null,
       "unsupported": [],
-      "export": "core/canvas/bitmap.h:45-162",
+      "export": "core/canvas/bitmap.h:46-163",
       "cpp_name": "Bitmap",
       "cpp_parent": "Disposable",
       "header": "core/canvas/bitmap.h",
@@ -15564,7 +15565,7 @@
             }
           ],
           "has_exception": false,
-          "export": "core/canvas/image.h:35-113"
+          "export": "core/canvas/image.h:36-114"
         },
         {
           "params": [
@@ -15575,7 +15576,7 @@
             }
           ],
           "has_exception": true,
-          "export": "core/canvas/image.h:35-113"
+          "export": "core/canvas/image.h:36-114"
         }
       ],
       "initialize_copy": {
@@ -15587,7 +15588,7 @@
           }
         ],
         "has_exception": false,
-        "export": "core/canvas/image.h:35-113"
+        "export": "core/canvas/image.h:36-114"
       },
       "instance_methods": [
         {
@@ -15600,7 +15601,7 @@
           "params": [],
           "has_exception": false,
           "header_annotation": false,
-          "export": "core/canvas/image.h:35-113"
+          "export": "core/canvas/image.h:36-114"
         },
         {
           "ruby_name": "height",
@@ -15612,7 +15613,7 @@
           "params": [],
           "has_exception": false,
           "header_annotation": false,
-          "export": "core/canvas/image.h:35-113"
+          "export": "core/canvas/image.h:36-114"
         },
         {
           "ruby_name": "get_pixel",
@@ -15635,7 +15636,7 @@
           ],
           "has_exception": true,
           "header_annotation": false,
-          "export": "core/canvas/image.h:35-113"
+          "export": "core/canvas/image.h:36-114"
         },
         {
           "ruby_name": "set_pixel",
@@ -15663,7 +15664,7 @@
           ],
           "has_exception": true,
           "header_annotation": false,
-          "export": "core/canvas/image.h:35-113"
+          "export": "core/canvas/image.h:36-114"
         },
         {
           "ruby_name": "fill_rect",
@@ -15701,7 +15702,7 @@
           ],
           "has_exception": true,
           "header_annotation": false,
-          "export": "core/canvas/image.h:35-113"
+          "export": "core/canvas/image.h:36-114"
         },
         {
           "ruby_name": "fill_rect",
@@ -15724,7 +15725,7 @@
           ],
           "has_exception": true,
           "header_annotation": false,
-          "export": "core/canvas/image.h:35-113"
+          "export": "core/canvas/image.h:36-114"
         },
         {
           "ruby_name": "blt",
@@ -15762,7 +15763,7 @@
           ],
           "has_exception": true,
           "header_annotation": false,
-          "export": "core/canvas/image.h:35-113"
+          "export": "core/canvas/image.h:36-114"
         },
         {
           "ruby_name": "stretch_blt",
@@ -15795,7 +15796,7 @@
           ],
           "has_exception": true,
           "header_annotation": false,
-          "export": "core/canvas/image.h:35-113"
+          "export": "core/canvas/image.h:36-114"
         },
         {
           "ruby_name": "gradient_fill_rect",
@@ -15843,7 +15844,7 @@
           ],
           "has_exception": true,
           "header_annotation": false,
-          "export": "core/canvas/image.h:35-113"
+          "export": "core/canvas/image.h:36-114"
         },
         {
           "ruby_name": "gradient_fill_rect",
@@ -15876,7 +15877,7 @@
           ],
           "has_exception": true,
           "header_annotation": false,
-          "export": "core/canvas/image.h:35-113"
+          "export": "core/canvas/image.h:36-114"
         },
         {
           "ruby_name": "clear",
@@ -15888,7 +15889,7 @@
           "params": [],
           "has_exception": true,
           "header_annotation": false,
-          "export": "core/canvas/image.h:35-113"
+          "export": "core/canvas/image.h:36-114"
         },
         {
           "ruby_name": "clear_rect",
@@ -15921,7 +15922,7 @@
           ],
           "has_exception": true,
           "header_annotation": false,
-          "export": "core/canvas/image.h:35-113"
+          "export": "core/canvas/image.h:36-114"
         },
         {
           "ruby_name": "clear_rect",
@@ -15939,7 +15940,7 @@
           ],
           "has_exception": true,
           "header_annotation": false,
-          "export": "core/canvas/image.h:35-113"
+          "export": "core/canvas/image.h:36-114"
         },
         {
           "ruby_name": "to_dump",
@@ -15951,7 +15952,7 @@
           "params": [],
           "has_exception": true,
           "header_annotation": false,
-          "export": "core/canvas/image.h:35-113"
+          "export": "core/canvas/image.h:36-114"
         },
         {
           "ruby_name": "save_file",
@@ -15969,7 +15970,7 @@
           ],
           "has_exception": true,
           "header_annotation": false,
-          "export": "core/canvas/image.h:35-113"
+          "export": "core/canvas/image.h:36-114"
         }
       ],
       "attributes": [],
@@ -15991,7 +15992,7 @@
           ],
           "has_exception": true,
           "header_annotation": false,
-          "export": "core/canvas/image.h:35-113"
+          "export": "core/canvas/image.h:36-114"
         }
       ],
       "class_attributes": [],
@@ -16003,7 +16004,7 @@
       "equal": false,
       "index": null,
       "unsupported": [],
-      "export": "core/canvas/image.h:35-113",
+      "export": "core/canvas/image.h:36-114",
       "cpp_name": "Image",
       "cpp_parent": "Disposable",
       "header": "core/canvas/image.h",
@@ -16855,7 +16856,7 @@
             }
           ],
           "has_exception": false,
-          "export": "core/common/table.h:33-56"
+          "export": "core/common/table.h:34-57"
         }
       ],
       "initialize_copy": {
@@ -16867,7 +16868,7 @@
           }
         ],
         "has_exception": false,
-        "export": "core/common/table.h:33-56"
+        "export": "core/common/table.h:34-57"
       },
       "instance_methods": [
         {
@@ -16896,7 +16897,7 @@
           ],
           "has_exception": true,
           "header_annotation": false,
-          "export": "core/common/table.h:33-56"
+          "export": "core/common/table.h:34-57"
         },
         {
           "ruby_name": "xsize",
@@ -16908,7 +16909,7 @@
           "params": [],
           "has_exception": false,
           "header_annotation": false,
-          "export": "core/common/table.h:33-56"
+          "export": "core/common/table.h:34-57"
         },
         {
           "ruby_name": "ysize",
@@ -16920,7 +16921,7 @@
           "params": [],
           "has_exception": false,
           "header_annotation": false,
-          "export": "core/common/table.h:33-56"
+          "export": "core/common/table.h:34-57"
         },
         {
           "ruby_name": "zsize",
@@ -16932,7 +16933,7 @@
           "params": [],
           "has_exception": false,
           "header_annotation": false,
-          "export": "core/common/table.h:33-56"
+          "export": "core/common/table.h:34-57"
         }
       ],
       "attributes": [],
@@ -16971,7 +16972,7 @@
             }
           ],
           "has_exception": false,
-          "export": "core/common/table.h:33-56"
+          "export": "core/common/table.h:34-57"
         },
         "set": {
           "ruby_name": "[]=",
@@ -17003,11 +17004,11 @@
             }
           ],
           "has_exception": false,
-          "export": "core/common/table.h:33-56"
+          "export": "core/common/table.h:34-57"
         }
       },
       "unsupported": [],
-      "export": "core/common/table.h:33-56",
+      "export": "core/common/table.h:34-57",
       "cpp_name": "Table",
       "cpp_parent": "Object",
       "header": "core/common/table.h",

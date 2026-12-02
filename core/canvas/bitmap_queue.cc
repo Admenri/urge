@@ -40,6 +40,10 @@ namespace urge {
 namespace {
 
 constexpr std::size_t kInitialVertexCapacity = 8192;
+constexpr std::size_t kMaxPendingDraws = 1024;
+constexpr std::size_t kMaxPendingVertices = 64 * 1024;
+constexpr std::size_t kMaxPendingBitmaps = 32;
+constexpr std::uint64_t kMaxPendingBitmapBytes = 32 * 1024 * 1024;
 
 }
 
@@ -55,7 +59,35 @@ BitmapQueue::~BitmapQueue() {
 }
 
 void BitmapQueue::Push(BitmapDraw draw) {
+  const auto previous_bitmap_count = pending_bitmaps_.size();
+  for (const Bitmap* bitmap :
+       {draw.target.get(), draw.source.get(), draw.mask.get()}) {
+    if (bitmap && pending_bitmaps_.insert(bitmap).second)
+      pending_bitmap_bytes_ += bitmap->OwnedResourceBytes();
+  }
+  pending_vertices_ += draw.vertices.empty() ? kQuadVertexCount
+                                            : draw.vertices.size();
   draws_.push_back(std::move(draw));
+
+  // A single draw can exceed the byte budget. Keep batching draws against
+  // those same bitmaps until they introduce another retained bitmap.
+  const bool bitmap_budget_reached =
+      pending_bitmaps_.size() >= kMaxPendingBitmaps ||
+      (pending_bitmap_bytes_ >= kMaxPendingBitmapBytes &&
+       previous_bitmap_count != 0 &&
+       pending_bitmaps_.size() > previous_bitmap_count);
+  if (!executing_ && (draws_.size() >= kMaxPendingDraws ||
+                      pending_vertices_ >= kMaxPendingVertices ||
+                      bitmap_budget_reached)) {
+    Flush();
+    // Large offscreen batches can outpace the GPU even after submission.
+    // Apply backpressure at the budget boundary, outside ordinary frame flushes.
+    WGPUQueueWorkDoneCallbackInfo completion = {};
+    completion.mode = WGPUCallbackMode_WaitAnyOnly;
+    completion.callback = [](WGPUQueueWorkDoneStatus, WGPUStringView, void*,
+                             void*) {};
+    GPUDevice::Get().WaitAny(g_queue.OnSubmittedWorkDone(completion));
+  }
 }
 
 void BitmapQueue::OpenPass(const RefPtr<Bitmap>& target) {
@@ -117,6 +149,10 @@ void BitmapQueue::Flush() {
 
   std::vector<BitmapDraw> draws;
   draws.swap(draws_);
+  pending_bitmaps_.clear();
+  pending_vertices_ = 0;
+  pending_bitmap_bytes_ = 0;
+  executing_ = true;
 
   for (const BitmapDraw& draw : draws) {
     if (draw.prepare)
@@ -124,8 +160,6 @@ void BitmapQueue::Flush() {
     if (draw.target)
       draw.target->TouchContent();
   }
-
-  executing_ = true;
 
   const std::uint64_t begin = SDL_GetPerformanceCounter();
 

@@ -32,6 +32,7 @@ namespace binding {
 RB_DEF_TYPE(BoneMask3D);
 
 RB_FUNC(BoneMask3D_initialize) {
+  CheckInitializer(self, kBoneMask3DDataType);
 
   urge::BoneMask3D* result = nullptr;
 
@@ -42,10 +43,7 @@ RB_FUNC(BoneMask3D_initialize) {
       result->AddRef();
   }
 
-  VALUE object = SetupSelfData(self, result);
-  if (result)
-    result->Release();
-  return object;
+  return AttachOwnedObject(self, result, kBoneMask3DDataType);
 }
 
 RB_FUNC(BoneMask3D_Resize) {

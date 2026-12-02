@@ -32,6 +32,7 @@ namespace binding {
 RB_DEF_TYPE(NetworkEvent);
 
 RB_FUNC(NetworkEvent_initialize) {
+  CheckInitializer(self, kNetworkEventDataType);
 
   urge::NetworkEvent* result = nullptr;
 
@@ -42,10 +43,7 @@ RB_FUNC(NetworkEvent_initialize) {
       result->AddRef();
   }
 
-  VALUE object = SetupSelfData(self, result);
-  if (result)
-    result->Release();
-  return object;
+  return AttachOwnedObject(self, result, kNetworkEventDataType);
 }
 
 RB_FUNC(NetworkEvent_GetType) {
@@ -71,11 +69,7 @@ RB_FUNC(NetworkEvent_GetData) {
     result = new std::string(self_obj->GetData());
   }
 
-  VALUE value = rb_enc_str_new(
-      result->data(), static_cast<long>(result->size()),
-      rb_ascii8bit_encoding());
-  delete result;
-  return value;
+  return WrapOwnedString(result, true);
 }
 
 RB_FUNC(NetworkEvent_GetCode) {
@@ -101,11 +95,7 @@ RB_FUNC(NetworkEvent_GetReason) {
     result = new std::string(self_obj->GetReason());
   }
 
-  VALUE value = rb_enc_str_new(
-      result->data(), static_cast<long>(result->size()),
-      rb_utf8_encoding());
-  delete result;
-  return value;
+  return WrapOwnedString(result, false);
 }
 
 RB_FUNC(NetworkEvent_GetErrorMessage) {
@@ -118,11 +108,7 @@ RB_FUNC(NetworkEvent_GetErrorMessage) {
     result = new std::string(self_obj->GetErrorMessage());
   }
 
-  VALUE value = rb_enc_str_new(
-      result->data(), static_cast<long>(result->size()),
-      rb_utf8_encoding());
-  delete result;
-  return value;
+  return WrapOwnedString(result, false);
 }
 
 void InitNetworkEventBindingAppend(VALUE klass);

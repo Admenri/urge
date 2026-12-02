@@ -32,34 +32,28 @@ namespace binding {
 RB_DEF_TYPE(RenderTarget3D);
 
 RB_FUNC(RenderTarget3D_initialize) {
+  CheckInitializer(self, kRenderTarget3DDataType);
   urge::ExceptionState exception_state;
   int width, height, samples;
   VALUE color_format_val, depth_format_val;
-  const char* color_format_data;
-  size_t color_format_size, depth_format_size;
-  const char* depth_format_data;
   ParseArgs(argc, argv, "iiooi", &width, &height, &color_format_val,
       &depth_format_val, &samples);
-  CheckString(color_format_val, &color_format_data, &color_format_size);
-  CheckString(depth_format_val, &depth_format_data, &depth_format_size);
+  color_format_val = rb_obj_as_string(color_format_val);
+  depth_format_val = rb_obj_as_string(depth_format_val);
 
   urge::RenderTarget3D* result = nullptr;
 
   {
     urge::RefPtr<urge::RenderTarget3D> value = urge::MakeRefCounted<urge::RenderTarget3D>(
-        exception_state, width, height,
-        std::string(color_format_data, color_format_size),
-        std::string(depth_format_data, depth_format_size), samples);
+        exception_state, width, height, CopyRubyString(color_format_val),
+        CopyRubyString(depth_format_val), samples);
     result = exception_state.HadException() ? nullptr : value.get();
     if (result)
       result->AddRef();
   }
   RaiseException(exception_state);
 
-  VALUE object = SetupSelfData(self, result);
-  if (result)
-    result->Release();
-  return object;
+  return AttachOwnedObject(self, result, kRenderTarget3DDataType);
 }
 
 RB_FUNC(RenderTarget3D_Width) {
@@ -176,9 +170,7 @@ RB_FUNC(RenderTarget3D_ColorFormats) {
     result = new std::vector<std::string>(self_obj->ColorFormats());
   }
 
-  VALUE value = WrapVectorOf<std::string>(*result);
-  delete result;
-  return value;
+  return WrapOwnedVector(result);
 }
 
 RB_FUNC(RenderTarget3D_DepthFormat) {
@@ -191,11 +183,7 @@ RB_FUNC(RenderTarget3D_DepthFormat) {
     result = new std::string(self_obj->DepthFormat());
   }
 
-  VALUE value = rb_enc_str_new(
-      result->data(), static_cast<long>(result->size()),
-      rb_utf8_encoding());
-  delete result;
-  return value;
+  return WrapOwnedString(result, false);
 }
 
 void InitRenderTarget3DBindingAppend(VALUE klass);

@@ -38,6 +38,7 @@ namespace binding {
 RB_DEF_TYPE(AnimationStack3D);
 
 RB_FUNC(AnimationStack3D_initialize) {
+  CheckInitializer(self, kAnimationStack3DDataType);
 
   urge::AnimationStack3D* result = nullptr;
 
@@ -48,10 +49,7 @@ RB_FUNC(AnimationStack3D_initialize) {
       result->AddRef();
   }
 
-  VALUE object = SetupSelfData(self, result);
-  if (result)
-    result->Release();
-  return object;
+  return AttachOwnedObject(self, result, kAnimationStack3DDataType);
 }
 
 RB_FUNC(AnimationStack3D_AddLayer) {
@@ -74,12 +72,11 @@ RB_FUNC(AnimationStack3D_AddLayer) {
     if (result)
       result->AddRef();
   }
+  if (exception_state.HadException() && result)
+    result->Release();
   RaiseException(exception_state);
 
-  VALUE value = WrapObject(result, kAnimationLayer3DDataType);
-  if (result)
-    result->Release();
-  return value;
+  return WrapOwnedObject(result, kAnimationLayer3DDataType);
 }
 
 RB_FUNC(AnimationStack3D_RemoveLayer) {
@@ -138,10 +135,7 @@ RB_FUNC(AnimationStack3D_LayerAt) {
       result->AddRef();
   }
 
-  VALUE value = WrapObject(result, kAnimationLayer3DDataType);
-  if (result)
-    result->Release();
-  return value;
+  return WrapOwnedObject(result, kAnimationLayer3DDataType);
 }
 
 RB_FUNC(AnimationStack3D_Update) {
@@ -173,9 +167,7 @@ RB_FUNC(AnimationStack3D_TakeEvents) {
     result = new std::vector<std::string>(self_obj->TakeEvents());
   }
 
-  VALUE value = WrapVectorOf<std::string>(*result);
-  delete result;
-  return value;
+  return WrapOwnedVector(result);
 }
 
 RB_FUNC(AnimationStack3D_EventCount) {

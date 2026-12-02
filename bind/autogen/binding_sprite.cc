@@ -52,6 +52,7 @@ RB_FUNC(Sprite_BitmapCompat) {
 RB_DEF_TYPE_INHERIT(Sprite, Node);
 
 RB_FUNC(Sprite_initialize) {
+  CheckInitializer(self, kSpriteDataType);
   if (argc == 0) {
     // initialize()
 
@@ -64,10 +65,7 @@ RB_FUNC(Sprite_initialize) {
         result->AddRef();
     }
 
-    VALUE object = SetupSelfData(self, result);
-    if (result)
-      result->Release();
-    return object;
+    return AttachOwnedObject(self, result, kSpriteDataType);
   } else if (argc == 1) {
     // initialize(viewport)
     VALUE viewport_val;
@@ -85,10 +83,7 @@ RB_FUNC(Sprite_initialize) {
         result->AddRef();
     }
 
-    VALUE object = SetupSelfData(self, result);
-    if (result)
-      result->Release();
-    return object;
+    return AttachOwnedObject(self, result, kSpriteDataType);
   } else {
     ArgcError(argc);
   }

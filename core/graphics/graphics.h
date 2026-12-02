@@ -23,7 +23,9 @@
 #pragma once
 
 #include <array>
+#include <deque>
 #include <memory>
+#include <string>
 #include <vector>
 
 #include "SDL3/SDL_events.h"
@@ -101,6 +103,7 @@ class Graphics : public Singleton<Graphics> {
   // off.  The host asks this once per frame and skips resuming the script when
   // it returns true; the audio device is paused on the transition.
   bool UpdateBackgroundState();
+  bool ProcessBackgroundEvents();
 
   URGE_BINDING(Name : "root_node")
   RefPtr<Node> GetRootNode() { return root_; }
@@ -156,7 +159,7 @@ class Graphics : public Singleton<Graphics> {
  private:
   friend class ScreenRootNode;
 
-  void ProcessEvents(URGE_EXCEPT);
+  void ProcessEvents(URGE_EXCEPT, bool allow_game_input = true);
 #if !defined(OS_EMSCRIPTEN)
   bool HandleFullscreenShortcut(const SDL_Event& event);
   std::array<bool, 2> fullscreen_shortcut_keys_{};
@@ -173,7 +176,12 @@ class Graphics : public Singleton<Graphics> {
   FramePresentCallback present_callback_ = nullptr;
   bool frame_reset_requested_ = false;
 
-  std::vector<SDL_Event> pending_events_;
+  struct PendingEvent {
+    SDL_Event event;
+    std::string text;
+  };
+  std::deque<PendingEvent> pending_events_;
+  bool quit_pending_ = false;
 
   SDL_Window* window_ = nullptr;
   RefPtr<ScreenRootNode> root_;

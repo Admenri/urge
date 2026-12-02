@@ -29,7 +29,7 @@ namespace binding {
 
 // --- GENERATED BEGIN ---
 // -------------------------------------------------------------------------
-// Network  (core/network/network.h:180-200)
+// Network  (core/network/network.h:176-196)
 // -------------------------------------------------------------------------
 
 RB_FUNC(Network_Update) {
@@ -46,52 +46,46 @@ RB_FUNC(Network_OpenWebSocket) {
     // websocket(url)
     urge::ExceptionState exception_state;
     VALUE url_val;
-    const char* url_data;
-    size_t url_size;
     ParseArgs(argc, argv, "o", &url_val);
-    CheckString(url_val, &url_data, &url_size);
+    url_val = rb_obj_as_string(url_val);
 
     urge::WebSocket* result = nullptr;
 
     {
       urge::RefPtr<urge::WebSocket> value = urge::Network::Get(
-          ).OpenWebSocket(exception_state, std::string(url_data, url_size));
+          ).OpenWebSocket(exception_state, CopyRubyString(url_val));
       result = value.get();
       if (result)
         result->AddRef();
     }
+    if (exception_state.HadException() && result)
+      result->Release();
     RaiseException(exception_state);
 
-    VALUE value = WrapObject(result, kWebSocketDataType);
-    if (result)
-      result->Release();
-    return value;
+    return WrapOwnedObject(result, kWebSocketDataType);
   } else if (argc == 2) {
     // websocket(url, protocols)
     urge::ExceptionState exception_state;
     VALUE url_val, protocols_val;
-    const char* url_data;
-    size_t url_size;
     ParseArgs(argc, argv, "oo", &url_val, &protocols_val);
-    CheckString(url_val, &url_data, &url_size);
+    url_val = rb_obj_as_string(url_val);
     CheckVectorOf<std::string>(protocols_val);
 
     urge::WebSocket* result = nullptr;
 
     {
       urge::RefPtr<urge::WebSocket> value = urge::Network::Get(
-          ).OpenWebSocket(exception_state, std::string(url_data, url_size),
+          ).OpenWebSocket(exception_state, CopyRubyString(url_val),
           TakeVectorOf<std::string>(protocols_val));
       result = value.get();
       if (result)
         result->AddRef();
     }
+    if (exception_state.HadException() && result)
+      result->Release();
     RaiseException(exception_state);
 
-    VALUE value = WrapObject(result, kWebSocketDataType);
-    if (result)
-      result->Release();
-    return value;
+    return WrapOwnedObject(result, kWebSocketDataType);
   } else {
     ArgcError(argc);
   }
@@ -102,116 +96,97 @@ RB_FUNC(Network_OpenFetch) {
     // fetch(url)
     urge::ExceptionState exception_state;
     VALUE url_val;
-    const char* url_data;
-    size_t url_size;
     ParseArgs(argc, argv, "o", &url_val);
-    CheckString(url_val, &url_data, &url_size);
+    url_val = rb_obj_as_string(url_val);
 
     urge::Fetch* result = nullptr;
 
     {
       urge::RefPtr<urge::Fetch> value = urge::Network::Get(
-          ).OpenFetch(exception_state, std::string(url_data, url_size));
+          ).OpenFetch(exception_state, CopyRubyString(url_val));
       result = value.get();
       if (result)
         result->AddRef();
     }
+    if (exception_state.HadException() && result)
+      result->Release();
     RaiseException(exception_state);
 
-    VALUE value = WrapObject(result, kFetchDataType);
-    if (result)
-      result->Release();
-    return value;
+    return WrapOwnedObject(result, kFetchDataType);
   } else if (argc == 2) {
     // fetch(url, method)
     urge::ExceptionState exception_state;
     VALUE url_val, method_val;
-    const char* url_data;
-    size_t url_size, method_size;
-    const char* method_data;
     ParseArgs(argc, argv, "oo", &url_val, &method_val);
-    CheckString(url_val, &url_data, &url_size);
-    CheckString(method_val, &method_data, &method_size);
+    url_val = rb_obj_as_string(url_val);
+    method_val = rb_obj_as_string(method_val);
 
     urge::Fetch* result = nullptr;
 
     {
       urge::RefPtr<urge::Fetch> value = urge::Network::Get(
-          ).OpenFetch(exception_state, std::string(url_data, url_size),
-          std::string(method_data, method_size));
+          ).OpenFetch(exception_state, CopyRubyString(url_val),
+          CopyRubyString(method_val));
       result = value.get();
       if (result)
         result->AddRef();
     }
+    if (exception_state.HadException() && result)
+      result->Release();
     RaiseException(exception_state);
 
-    VALUE value = WrapObject(result, kFetchDataType);
-    if (result)
-      result->Release();
-    return value;
+    return WrapOwnedObject(result, kFetchDataType);
   } else if (argc == 3) {
     // fetch(url, method, body)
     urge::ExceptionState exception_state;
     VALUE url_val, method_val, body_val;
-    const char* url_data;
-    size_t url_size, method_size, body_size;
-    const char* method_data;
-    const char* body_data;
     ParseArgs(argc, argv, "ooo", &url_val, &method_val, &body_val);
-    CheckString(url_val, &url_data, &url_size);
-    CheckString(method_val, &method_data, &method_size);
-    CheckString(body_val, &body_data, &body_size);
+    url_val = rb_obj_as_string(url_val);
+    method_val = rb_obj_as_string(method_val);
+    body_val = rb_obj_as_string(body_val);
 
     urge::Fetch* result = nullptr;
 
     {
       urge::RefPtr<urge::Fetch> value = urge::Network::Get(
-          ).OpenFetch(exception_state, std::string(url_data, url_size),
-          std::string(method_data, method_size),
-          std::string(body_data, body_size));
+          ).OpenFetch(exception_state, CopyRubyString(url_val),
+          CopyRubyString(method_val), CopyRubyString(body_val));
       result = value.get();
       if (result)
         result->AddRef();
     }
+    if (exception_state.HadException() && result)
+      result->Release();
     RaiseException(exception_state);
 
-    VALUE value = WrapObject(result, kFetchDataType);
-    if (result)
-      result->Release();
-    return value;
+    return WrapOwnedObject(result, kFetchDataType);
   } else if (argc == 4) {
     // fetch(url, method, body, headers)
     urge::ExceptionState exception_state;
     VALUE url_val, method_val, body_val, headers_val;
-    const char* url_data;
-    size_t url_size, method_size, body_size;
-    const char* method_data;
-    const char* body_data;
     ParseArgs(argc, argv, "oooo", &url_val, &method_val, &body_val,
         &headers_val);
-    CheckString(url_val, &url_data, &url_size);
-    CheckString(method_val, &method_data, &method_size);
-    CheckString(body_val, &body_data, &body_size);
+    url_val = rb_obj_as_string(url_val);
+    method_val = rb_obj_as_string(method_val);
+    body_val = rb_obj_as_string(body_val);
     CheckVectorOf<std::string>(headers_val);
 
     urge::Fetch* result = nullptr;
 
     {
       urge::RefPtr<urge::Fetch> value = urge::Network::Get(
-          ).OpenFetch(exception_state, std::string(url_data, url_size),
-          std::string(method_data, method_size),
-          std::string(body_data, body_size),
+          ).OpenFetch(exception_state, CopyRubyString(url_val),
+          CopyRubyString(method_val), CopyRubyString(body_val),
           TakeVectorOf<std::string>(headers_val));
       result = value.get();
       if (result)
         result->AddRef();
     }
+    if (exception_state.HadException() && result)
+      result->Release();
     RaiseException(exception_state);
 
-    VALUE value = WrapObject(result, kFetchDataType);
-    if (result)
-      result->Release();
-    return value;
+    return WrapOwnedObject(result, kFetchDataType);
   } else {
     ArgcError(argc);
   }

@@ -169,10 +169,6 @@ class Fetch : public Object {
   std::vector<std::string> headers_;
 
  private:
-  std::string url_;
-  std::string method_;
-  std::string request_body_;
-  std::vector<std::string> request_headers_;
   std::unique_ptr<FetchImpl> impl_;
 };
 

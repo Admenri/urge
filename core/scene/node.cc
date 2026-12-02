@@ -54,6 +54,8 @@ Node::~Node() {
 }
 
 void Node::Render(RefPtr<Bitmap> target, RefPtr<Color> clear) {
+  if (IsDisposed() || !Disposable::Check(target))
+    return;
   auto encoder = GPUDevice::Get().device().CreateCommandEncoder(nullptr);
 
   DrawContext context = {};
@@ -115,10 +117,18 @@ ATTR_DEF(Node, bool, Visible) {
 
 ATTR_DEF(Node, RefPtr<Node>, Parent) {
   if (value.has_value()) {
+    // Reject self-parenting and descendants before mutating either reference
+    // ownership or the intrusive draw list. Rejected changes keep the parent.
+    for (Node* ancestor = value->get(); ancestor;
+         ancestor = ancestor->parent_.get())
+      if (ancestor == this)
+        return std::nullopt;
     parent_ = *value;
     DrawableSet* default_parent = &Graphics::Get().root()->children_;
     DrawableSet* parent = parent_ ? &parent_->children_ : default_parent;
     self_.SetParent(parent);
+    // Associated draw layers follow every accepted change, including parent=.
+    ParentChanged(parent_);
     return std::nullopt;
   } else {
     return parent_;

@@ -42,23 +42,17 @@ RB_FUNC(URGE_GetPlatform) {
     result = new std::string(urge::URGE::Get().GetPlatform());
   }
 
-  VALUE value = rb_enc_str_new(
-      result->data(), static_cast<long>(result->size()),
-      rb_utf8_encoding());
-  delete result;
-  return value;
+  return WrapOwnedString(result, false);
 }
 
 RB_FUNC(URGE_SetWindowTitle) {
   CheckArgc(argc, 1);
   VALUE title_val;
-  const char* title_data;
-  size_t title_size;
   ParseArgs(argc, argv, "o", &title_val);
-  CheckString(title_val, &title_data, &title_size);
+  title_val = rb_obj_as_string(title_val);
 
   {
-    urge::URGE::Get().SetWindowTitle(std::string(title_data, title_size));
+    urge::URGE::Get().SetWindowTitle(CopyRubyString(title_val));
   }
 
   return Qnil;
@@ -115,22 +109,17 @@ RB_FUNC(URGE_GetWindowRect) {
       result->AddRef();
   }
 
-  VALUE value = WrapObject(result, kRectDataType);
-  if (result)
-    result->Release();
-  return value;
+  return WrapOwnedObject(result, kRectDataType);
 }
 
 RB_FUNC(URGE_OpenURL) {
   CheckArgc(argc, 1);
   VALUE url_val;
-  const char* url_data;
-  size_t url_size;
   ParseArgs(argc, argv, "o", &url_val);
-  CheckString(url_val, &url_data, &url_size);
+  url_val = rb_obj_as_string(url_val);
 
   {
-    urge::URGE::Get().OpenURL(std::string(url_data, url_size));
+    urge::URGE::Get().OpenURL(CopyRubyString(url_val));
   }
 
   return Qnil;
@@ -139,19 +128,16 @@ RB_FUNC(URGE_OpenURL) {
 RB_FUNC(URGE_AddLoadPath) {
   CheckArgc(argc, 3);
   VALUE path_val, mount_val;
-  const char* path_data;
-  size_t path_size, mount_size;
-  const char* mount_data;
   bool append;
   ParseArgs(argc, argv, "oob", &path_val, &mount_val, &append);
-  CheckString(path_val, &path_data, &path_size);
-  CheckString(mount_val, &mount_data, &mount_size);
+  path_val = rb_obj_as_string(path_val);
+  mount_val = rb_obj_as_string(mount_val);
 
   bool result = false;
 
   {
-    result = urge::URGE::Get().AddLoadPath(std::string(path_data, path_size),
-        std::string(mount_data, mount_size), append);
+    result = urge::URGE::Get().AddLoadPath(CopyRubyString(path_val),
+        CopyRubyString(mount_val), append);
   }
 
   return result ? Qtrue : Qfalse;
@@ -160,16 +146,13 @@ RB_FUNC(URGE_AddLoadPath) {
 RB_FUNC(URGE_RemoveLoadPath) {
   CheckArgc(argc, 1);
   VALUE path_val;
-  const char* path_data;
-  size_t path_size;
   ParseArgs(argc, argv, "o", &path_val);
-  CheckString(path_val, &path_data, &path_size);
+  path_val = rb_obj_as_string(path_val);
 
   bool result = false;
 
   {
-    result = urge::URGE::Get(
-        ).RemoveLoadPath(std::string(path_data, path_size));
+    result = urge::URGE::Get().RemoveLoadPath(CopyRubyString(path_val));
   }
 
   return result ? Qtrue : Qfalse;
@@ -178,16 +161,13 @@ RB_FUNC(URGE_RemoveLoadPath) {
 RB_FUNC(URGE_SetBundlePassword) {
   CheckArgc(argc, 1);
   VALUE password_val;
-  const char* password_data;
-  size_t password_size;
   ParseArgs(argc, argv, "o", &password_val);
-  CheckString(password_val, &password_data, &password_size);
+  password_val = rb_obj_as_string(password_val);
 
   bool result = false;
 
   {
-    result = urge::URGE::Get(
-        ).SetBundlePassword(std::string(password_data, password_size));
+    result = urge::URGE::Get().SetBundlePassword(CopyRubyString(password_val));
   }
 
   return result ? Qtrue : Qfalse;
@@ -197,127 +177,101 @@ RB_FUNC(URGE_ShowMessageBox) {
   if (argc == 1) {
     // message_box(message)
     VALUE message_val;
-    const char* message_data;
-    size_t message_size;
     ParseArgs(argc, argv, "o", &message_val);
-    CheckString(message_val, &message_data, &message_size);
+    message_val = rb_obj_as_string(message_val);
 
     int32_t result = 0;
 
     {
-      result = urge::URGE::Get(
-          ).ShowMessageBox(std::string(message_data, message_size));
+      result = urge::URGE::Get().ShowMessageBox(CopyRubyString(message_val));
     }
 
     return LONG2NUM(result);
   } else if (argc == 2) {
     // message_box(title, message)
     VALUE title_val, message_val;
-    const char* title_data;
-    size_t title_size, message_size;
-    const char* message_data;
     ParseArgs(argc, argv, "oo", &title_val, &message_val);
-    CheckString(title_val, &title_data, &title_size);
-    CheckString(message_val, &message_data, &message_size);
+    title_val = rb_obj_as_string(title_val);
+    message_val = rb_obj_as_string(message_val);
 
     int32_t result = 0;
 
     {
-      result = urge::URGE::Get(
-          ).ShowMessageBox(std::string(title_data, title_size),
-          std::string(message_data, message_size));
+      result = urge::URGE::Get().ShowMessageBox(CopyRubyString(title_val),
+          CopyRubyString(message_val));
     }
 
     return LONG2NUM(result);
   } else if (argc == 3) {
     // message_box(title, message, buttons)
     VALUE title_val, message_val, buttons_val;
-    const char* title_data;
-    size_t title_size, message_size;
-    const char* message_data;
     ParseArgs(argc, argv, "ooo", &title_val, &message_val, &buttons_val);
-    CheckString(title_val, &title_data, &title_size);
-    CheckString(message_val, &message_data, &message_size);
+    title_val = rb_obj_as_string(title_val);
+    message_val = rb_obj_as_string(message_val);
     CheckVectorOf<std::string>(buttons_val);
 
     int32_t result = 0;
 
     {
-      result = urge::URGE::Get(
-          ).ShowMessageBox(std::string(title_data, title_size),
-          std::string(message_data, message_size),
-          TakeVectorOf<std::string>(buttons_val));
+      result = urge::URGE::Get().ShowMessageBox(CopyRubyString(title_val),
+          CopyRubyString(message_val), TakeVectorOf<std::string>(buttons_val));
     }
 
     return LONG2NUM(result);
   } else if (argc == 4) {
     // message_box(title, message, buttons, default_button)
     VALUE title_val, message_val, buttons_val;
-    const char* title_data;
-    size_t title_size, message_size;
-    const char* message_data;
     int default_button;
     ParseArgs(argc, argv, "oooi", &title_val, &message_val, &buttons_val,
         &default_button);
-    CheckString(title_val, &title_data, &title_size);
-    CheckString(message_val, &message_data, &message_size);
+    title_val = rb_obj_as_string(title_val);
+    message_val = rb_obj_as_string(message_val);
     CheckVectorOf<std::string>(buttons_val);
 
     int32_t result = 0;
 
     {
-      result = urge::URGE::Get(
-          ).ShowMessageBox(std::string(title_data, title_size),
-          std::string(message_data, message_size),
-          TakeVectorOf<std::string>(buttons_val), default_button);
+      result = urge::URGE::Get().ShowMessageBox(CopyRubyString(title_val),
+          CopyRubyString(message_val), TakeVectorOf<std::string>(buttons_val),
+          default_button);
     }
 
     return LONG2NUM(result);
   } else if (argc == 5) {
     // message_box(title, message, buttons, default_button, escape_button)
     VALUE title_val, message_val, buttons_val;
-    const char* title_data;
-    size_t title_size, message_size;
-    const char* message_data;
     int default_button, escape_button;
     ParseArgs(argc, argv, "oooii", &title_val, &message_val, &buttons_val,
         &default_button, &escape_button);
-    CheckString(title_val, &title_data, &title_size);
-    CheckString(message_val, &message_data, &message_size);
+    title_val = rb_obj_as_string(title_val);
+    message_val = rb_obj_as_string(message_val);
     CheckVectorOf<std::string>(buttons_val);
 
     int32_t result = 0;
 
     {
-      result = urge::URGE::Get(
-          ).ShowMessageBox(std::string(title_data, title_size),
-          std::string(message_data, message_size),
-          TakeVectorOf<std::string>(buttons_val), default_button,
-          escape_button);
+      result = urge::URGE::Get().ShowMessageBox(CopyRubyString(title_val),
+          CopyRubyString(message_val), TakeVectorOf<std::string>(buttons_val),
+          default_button, escape_button);
     }
 
     return LONG2NUM(result);
   } else if (argc == 6) {
     // message_box(title, message, buttons, default_button, escape_button, flags)
     VALUE title_val, message_val, buttons_val;
-    const char* title_data;
-    size_t title_size, message_size;
-    const char* message_data;
     int default_button, escape_button, flags;
     ParseArgs(argc, argv, "oooiii", &title_val, &message_val, &buttons_val,
         &default_button, &escape_button, &flags);
-    CheckString(title_val, &title_data, &title_size);
-    CheckString(message_val, &message_data, &message_size);
+    title_val = rb_obj_as_string(title_val);
+    message_val = rb_obj_as_string(message_val);
     CheckVectorOf<std::string>(buttons_val);
 
     int32_t result = 0;
 
     {
-      result = urge::URGE::Get(
-          ).ShowMessageBox(std::string(title_data, title_size),
-          std::string(message_data, message_size),
-          TakeVectorOf<std::string>(buttons_val), default_button, escape_button,
-          flags);
+      result = urge::URGE::Get().ShowMessageBox(CopyRubyString(title_val),
+          CopyRubyString(message_val), TakeVectorOf<std::string>(buttons_val),
+          default_button, escape_button, flags);
     }
 
     return LONG2NUM(result);
@@ -335,23 +289,17 @@ RB_FUNC(URGE_Clipboard) {
     result = new std::string((*urge::URGE::Get().Attr_Clipboard()));
   }
 
-  VALUE value = rb_enc_str_new(
-      result->data(), static_cast<long>(result->size()),
-      rb_utf8_encoding());
-  delete result;
-  return value;
+  return WrapOwnedString(result, false);
 }
 
 RB_FUNC(URGE_ClipboardEqual) {
   CheckArgc(argc, 1);
   VALUE value_val;
-  const char* value_data;
-  size_t value_size;
   ParseArgs(argc, argv, "o", &value_val);
-  CheckString(value_val, &value_data, &value_size);
+  value_val = rb_obj_as_string(value_val);
 
   {
-    urge::URGE::Get().Attr_Clipboard(std::string(value_data, value_size));
+    urge::URGE::Get().Attr_Clipboard(CopyRubyString(value_val));
   }
 
   return Qnil;

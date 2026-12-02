@@ -47,6 +47,8 @@ MeshRenderer3D::~MeshRenderer3D() = default;
 
 ATTR_DEF(MeshRenderer3D, RefPtr<Mesh3D>, Mesh) {
   if (value.has_value()) {
+    if (CreatesScene3DOwnershipCycle(this, value->get()))
+      return std::nullopt;
     mesh_ = *value;
     UpdateBounds();
     return std::nullopt;

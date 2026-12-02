@@ -27,6 +27,7 @@ namespace binding {
 RB_DEF_TYPE(Tone);
 
 RB_FUNC(Tone_initialize) {
+  CheckInitializer(self, kToneDataType);
   if (argc == 0) {
     // initialize()
 
@@ -39,10 +40,7 @@ RB_FUNC(Tone_initialize) {
         result->AddRef();
     }
 
-    VALUE object = SetupSelfData(self, result);
-    if (result)
-      result->Release();
-    return object;
+    return AttachOwnedObject(self, result, kToneDataType);
   } else if (argc == 3) {
     // initialize(r, g, b)
     double r, g, b;
@@ -58,10 +56,7 @@ RB_FUNC(Tone_initialize) {
         result->AddRef();
     }
 
-    VALUE object = SetupSelfData(self, result);
-    if (result)
-      result->Release();
-    return object;
+    return AttachOwnedObject(self, result, kToneDataType);
   } else if (argc == 4) {
     // initialize(r, g, b, a)
     double r, g, b, a;
@@ -78,16 +73,14 @@ RB_FUNC(Tone_initialize) {
         result->AddRef();
     }
 
-    VALUE object = SetupSelfData(self, result);
-    if (result)
-      result->Release();
-    return object;
+    return AttachOwnedObject(self, result, kToneDataType);
   } else {
     ArgcError(argc);
   }
 }
 
 RB_FUNC(Tone_initialize_copy) {
+  CheckInitializer(self, kToneDataType);
   VALUE other_val = Qnil;
   CheckArgc(argc, 1);
   ParseArgs(argc, argv, "o", &other_val);
@@ -103,10 +96,7 @@ RB_FUNC(Tone_initialize_copy) {
       result->AddRef();
   }
 
-  VALUE object = SetupSelfData(self, result);
-  if (result)
-    result->Release();
-  return object;
+  return AttachOwnedObject(self, result, kToneDataType);
 }
 
 RB_FUNC(Tone__dump) {
@@ -118,36 +108,27 @@ RB_FUNC(Tone__dump) {
     result = new std::string(urge::Tone::MarshalDump(urge::RefPtr<urge::Tone>(self_obj)));
   }
 
-  VALUE value = rb_enc_str_new(
-      result->data(), static_cast<long>(result->size()),
-      rb_utf8_encoding());
-  delete result;
-  return value;
+  return WrapOwnedString(result, false);
 }
 
 RB_FUNC(Tone__load) {
   VALUE data_val = Qnil;
   CheckArgc(argc, 1);
   ParseArgs(argc, argv, "o", &data_val);
-  const char* data_data;
-  size_t data_size;
-  CheckString(data_val, &data_data, &data_size);
+  data_val = rb_obj_as_string(data_val);
 
   urge::ExceptionState exception_state;
   urge::Tone* result = nullptr;
 
   {
-    urge::RefPtr<urge::Tone> value = urge::Tone::MarshalLoad(exception_state, std::string(data_data, data_size));
-    result = value.get();
+    urge::RefPtr<urge::Tone> value = urge::Tone::MarshalLoad(exception_state, CopyRubyString(data_val));
+    result = exception_state.HadException() ? nullptr : value.get();
     if (result)
       result->AddRef();
   }
   RaiseException(exception_state);
 
-  VALUE object = SetupSelfData(rb_obj_alloc(self), result);
-  if (result)
-    result->Release();
-  return object;
+  return LoadOwnedObject(self, result, kToneDataType);
 }
 
 // Value equality: ==, eql?, === (KLASS_EQUAL)

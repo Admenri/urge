@@ -23,12 +23,48 @@
 #include "core/scene3d/node3d.h"
 
 #include <algorithm>
+#include <unordered_set>
 #include <utility>
 
 #include "glm/gtc/matrix_transform.hpp"
 #include "glm/gtc/quaternion.hpp"
 
+#include "core/scene3d/mesh_renderer3d.h"
+#include "core/scene3d/skeleton3d.h"
+
 namespace urge {
+
+bool CreatesScene3DOwnershipCycle(const Object* owner, const Object* value) {
+  if (!owner || !value)
+    return false;
+
+  std::vector<const Object*> pending{value};
+  std::unordered_set<const Object*> visited;
+  while (!pending.empty()) {
+    const Object* current = pending.back();
+    pending.pop_back();
+    if (current == owner)
+      return true;
+    if (!visited.insert(current).second)
+      continue;
+
+    if (const auto* node = dynamic_cast<const Node3D*>(current)) {
+      for (const auto& child : node->children())
+        pending.push_back(child.get());
+      if (const auto* renderer = dynamic_cast<const MeshRenderer3D*>(node)) {
+        if (const auto mesh = renderer->mesh())
+          pending.push_back(mesh.get());
+      }
+    } else if (const auto* mesh = dynamic_cast<const Mesh3D*>(current)) {
+      if (const auto skeleton = mesh->skeleton())
+        pending.push_back(skeleton.get());
+    } else if (const auto* skeleton = dynamic_cast<const Skeleton3D*>(current)) {
+      for (const auto& bone : skeleton->bones())
+        pending.push_back(bone.get());
+    }
+  }
+  return false;
+}
 
 Node3D::Node3D()
     : position_(MakeRefCounted<Vector3>(0.0f)),
@@ -49,11 +85,8 @@ Node3D::~Node3D() {
 }
 
 void Node3D::SetParent(RefPtr<Node3D> value) {
-  if (parent_ == value.get())
+  if (parent_ == value.get() || CreatesScene3DOwnershipCycle(value.get(), this))
     return;
-  for (Node3D* ancestor = value.get(); ancestor; ancestor = ancestor->parent_)
-    if (ancestor == this)
-      return;
 
   // The old parent may own the last reference during a native reparent call.
   RefPtr<Node3D> keep_alive(this);

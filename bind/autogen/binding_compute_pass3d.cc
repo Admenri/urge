@@ -37,46 +37,39 @@ namespace binding {
 RB_DEF_TYPE(ComputePass3D);
 
 RB_FUNC(ComputePass3D_initialize) {
+  CheckInitializer(self, kComputePass3DDataType);
   urge::ExceptionState exception_state;
   VALUE wgsl_val, entry_val;
-  const char* wgsl_data;
-  size_t wgsl_size, entry_size;
-  const char* entry_data;
   ParseArgs(argc, argv, "oo", &wgsl_val, &entry_val);
-  CheckString(wgsl_val, &wgsl_data, &wgsl_size);
-  CheckString(entry_val, &entry_data, &entry_size);
+  wgsl_val = rb_obj_as_string(wgsl_val);
+  entry_val = rb_obj_as_string(entry_val);
 
   urge::ComputePass3D* result = nullptr;
 
   {
     urge::RefPtr<urge::ComputePass3D> value = urge::MakeRefCounted<urge::ComputePass3D>(
-        exception_state, std::string(wgsl_data, wgsl_size),
-        std::string(entry_data, entry_size));
+        exception_state, CopyRubyString(wgsl_val), CopyRubyString(entry_val));
     result = exception_state.HadException() ? nullptr : value.get();
     if (result)
       result->AddRef();
   }
   RaiseException(exception_state);
 
-  VALUE object = SetupSelfData(self, result);
-  if (result)
-    result->Release();
-  return object;
+  return AttachOwnedObject(self, result, kComputePass3DDataType);
 }
 
 RB_FUNC(ComputePass3D_SetUniform) {
-  auto* self_obj = GetSelfData<urge::ComputePass3D>(self);
+  (void)GetSelfData<urge::ComputePass3D>(self);
 
   CheckArgc(argc, 2);
   VALUE name_val, values_val;
-  const char* name_data;
-  size_t name_size;
   ParseArgs(argc, argv, "oo", &name_val, &values_val);
-  CheckString(name_val, &name_data, &name_size);
+  name_val = rb_obj_as_string(name_val);
   CheckVectorOf<float>(values_val);
+  auto* self_obj = GetSelfData<urge::ComputePass3D>(self);
 
   {
-    self_obj->SetUniform(std::string(name_data, name_size),
+    self_obj->SetUniform(CopyRubyString(name_val),
         TakeVectorOf<float>(values_val));
   }
 
@@ -84,18 +77,17 @@ RB_FUNC(ComputePass3D_SetUniform) {
 }
 
 RB_FUNC(ComputePass3D_SetBuffer) {
-  auto* self_obj = GetSelfData<urge::ComputePass3D>(self);
+  (void)GetSelfData<urge::ComputePass3D>(self);
 
   CheckArgc(argc, 2);
   VALUE name_val, values_val;
-  const char* name_data;
-  size_t name_size;
   ParseArgs(argc, argv, "oo", &name_val, &values_val);
-  CheckString(name_val, &name_data, &name_size);
+  name_val = rb_obj_as_string(name_val);
   CheckVectorOf<float>(values_val);
+  auto* self_obj = GetSelfData<urge::ComputePass3D>(self);
 
   {
-    self_obj->SetBuffer(std::string(name_data, name_size),
+    self_obj->SetBuffer(CopyRubyString(name_val),
         TakeVectorOf<float>(values_val));
   }
 
@@ -103,39 +95,37 @@ RB_FUNC(ComputePass3D_SetBuffer) {
 }
 
 RB_FUNC(ComputePass3D_SetTexture) {
-  auto* self_obj = GetSelfData<urge::ComputePass3D>(self);
+  (void)GetSelfData<urge::ComputePass3D>(self);
 
   CheckArgc(argc, 2);
   VALUE name_val, texture_val;
-  const char* name_data;
-  size_t name_size;
   urge::Bitmap* texture;
   ParseArgs(argc, argv, "oo", &name_val, &texture_val);
-  CheckString(name_val, &name_data, &name_size);
+  name_val = rb_obj_as_string(name_val);
   texture = CheckMaybeObject<urge::Bitmap>(texture_val, kBitmapDataType);
+  auto* self_obj = GetSelfData<urge::ComputePass3D>(self);
 
   {
-    self_obj->SetTexture(std::string(name_data, name_size), texture);
+    self_obj->SetTexture(CopyRubyString(name_val), texture);
   }
 
   return Qnil;
 }
 
 RB_FUNC(ComputePass3D_SetTarget) {
-  auto* self_obj = GetSelfData<urge::ComputePass3D>(self);
+  (void)GetSelfData<urge::ComputePass3D>(self);
 
   CheckArgc(argc, 3);
   VALUE name_val, target_val;
-  const char* name_data;
-  size_t name_size;
   urge::RenderTarget3D* target;
   int index;
   ParseArgs(argc, argv, "ooi", &name_val, &target_val, &index);
-  CheckString(name_val, &name_data, &name_size);
+  name_val = rb_obj_as_string(name_val);
   target = CheckObject<urge::RenderTarget3D>(target_val, kRenderTarget3DDataType);
+  auto* self_obj = GetSelfData<urge::ComputePass3D>(self);
 
   {
-    self_obj->SetTarget(std::string(name_data, name_size), target, index);
+    self_obj->SetTarget(CopyRubyString(name_val), target, index);
   }
 
   return Qnil;

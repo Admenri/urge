@@ -212,7 +212,7 @@ Bitmap::Bitmap(URGE_EXCEPT, int32_t width, int32_t height)
 
 Bitmap::Bitmap(URGE_EXCEPT, RefPtr<Bitmap> other)
     : Bitmap(exception_state, other->size().x, other->size().y) {
-  if (exception_state.HadException())
+  if (exception_state.HadException() || !other->Guard(exception_state))
     return;
   font_ = MakeRefCounted<Font>(other->font_);
   AcquireHandle();
@@ -317,6 +317,10 @@ void Bitmap::StretchBlt(URGE_EXCEPT,
   if (!Disposable::Guard(exception_state))
     return;
 
+  // RGSS blits leave the destination unchanged for a disposed source.
+  if (!Disposable::Check(src_bitmap))
+    return;
+
   blend_type =
       std::clamp(blend_type, static_cast<int32_t>(BLEND_NONE),
                  static_cast<int32_t>(BLEND_SUBTRACT));
@@ -343,6 +347,12 @@ void Bitmap::MaskBlt(URGE_EXCEPT,
                      int32_t blend_type) {
   if (!Disposable::Guard(exception_state))
     return;
+
+  if (!Disposable::Check(src_bitmap) || !Disposable::Check(mask)) {
+    exception_state.Throw(ExceptionState::kRGSSError,
+                          "disposed source or mask bitmap");
+    return;
+  }
 
   blend_type =
       std::clamp(blend_type, static_cast<int32_t>(BLEND_NONE),
@@ -470,6 +480,7 @@ RefPtr<Color> Bitmap::GetPixel(URGE_EXCEPT, int32_t x, int32_t y) {
       probe_serial_ = content_serial_;
       read_snapshot_ = false;
     }
+    memory_usage_.Set(OwnedResourceBytes());
   }
 
   const std::uint8_t* pixel = read_pixels_.data();
@@ -720,19 +731,54 @@ wgpu::RenderPassEncoder Bitmap::BeginRendering(wgpu::CommandEncoder encoder,
   return encoder.BeginRenderPass(&pass_desc);
 }
 
-void Bitmap::DisposeObject() {}
+std::uint64_t Bitmap::OwnedResourceBytes() const {
+  const std::uint64_t texture_bytes =
+      static_cast<std::uint64_t>(size_.x) * size_.y * 4;
+  // Logical payload sizes, not the driver's physical allocation. External GPU
+  // wrappers retain their own handles after this Bitmap releases ownership.
+  return (texture_ ? texture_bytes : 0) +
+         (depth_stencil_ ? texture_bytes : 0) + read_pixels_.capacity();
+}
+
+void Bitmap::DisposeObject() {
+  // Pending draws still access this Bitmap's handles. Submit them before
+  // dropping ownership; command buffers and external wrappers keep their own
+  // GPU references, so explicitly destroying a texture here would be unsafe.
+  AcquireHandle();
+  texture_group_ = nullptr;
+  scene_group_ = nullptr;
+  object_group_ = nullptr;
+  texture_view_ = nullptr;
+  depth_stencil_view_ = nullptr;
+  texture_ = nullptr;
+  depth_stencil_ = nullptr;
+  scene_uniform_ = nullptr;
+  object_uniform_ = nullptr;
+  sampler_ = nullptr;
+  sampler_resource_.reset();
+  std::vector<std::uint8_t>().swap(read_pixels_);
+  memory_usage_.Set(0);
+  read_serial_ = probe_serial_ = 0;
+  read_snapshot_ = false;
+}
 
 RefPtr<GPUTextureView> Bitmap::GetTextureView() {
+  if (IsDisposed())
+    return nullptr;
   AcquireHandle();
   return MakeRefCounted<GPUTextureView>(texture_view_);
 }
 
 RefPtr<GPUTexture> Bitmap::GetTexture() {
+  if (IsDisposed())
+    return nullptr;
   AcquireHandle();
   return MakeRefCounted<GPUTexture>(texture_);
 }
 
 RefPtr<GPUTextureView> Bitmap::GetDepthStencilView() {
+  if (IsDisposed())
+    return nullptr;
   AcquireHandle();
   return MakeRefCounted<GPUTextureView>(depth_stencil_view_);
 }
@@ -801,6 +847,7 @@ bool Bitmap::CreateResources(URGE_EXCEPT, const glm::ivec2& size) {
   sampler_ = sampler_resource_->handle();
 
   CreateGroup();
+  memory_usage_.Set(OwnedResourceBytes());
   return true;
 }
 

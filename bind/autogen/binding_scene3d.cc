@@ -37,6 +37,7 @@ namespace binding {
 RB_DEF_TYPE_INHERIT(Scene3D, Node3D);
 
 RB_FUNC(Scene3D_initialize) {
+  CheckInitializer(self, kScene3DDataType);
 
   urge::Scene3D* result = nullptr;
 
@@ -47,10 +48,7 @@ RB_FUNC(Scene3D_initialize) {
       result->AddRef();
   }
 
-  VALUE object = SetupSelfData(self, result);
-  if (result)
-    result->Release();
-  return object;
+  return AttachOwnedObject(self, result, kScene3DDataType);
 }
 
 RB_FUNC(Scene3D_Add) {

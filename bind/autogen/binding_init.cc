@@ -124,6 +124,8 @@ namespace {
 // define them first, with parent classes of its own; this is the fallback
 // which keeps the binding library self sufficient.
 void DefineRGSSExceptions() {
+  if (NIL_P(g_reset_exception) && NIL_P(g_rgss_exception))
+    RegisterRGSSExceptionRoots();
   if (NIL_P(g_reset_exception))
     g_reset_exception = rb_define_class("RGSSReset", rb_eStandardError);
   if (NIL_P(g_rgss_exception))

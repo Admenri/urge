@@ -37,59 +37,49 @@ RB_FUNC(Audio_BGMPlay) {
   if (argc == 1) {
     // bgm_play(filename)
     VALUE filename_val;
-    const char* filename_data;
-    size_t filename_size;
     ParseArgs(argc, argv, "o", &filename_val);
-    CheckString(filename_val, &filename_data, &filename_size);
+    filename_val = rb_obj_as_string(filename_val);
 
     {
-      urge::Audio::Get().BGMPlay(std::string(filename_data, filename_size));
+      urge::Audio::Get().BGMPlay(CopyRubyString(filename_val));
     }
 
     return Qnil;
   } else if (argc == 2) {
     // bgm_play(filename, volume)
     VALUE filename_val;
-    const char* filename_data;
-    size_t filename_size;
     int volume;
     ParseArgs(argc, argv, "oi", &filename_val, &volume);
-    CheckString(filename_val, &filename_data, &filename_size);
+    filename_val = rb_obj_as_string(filename_val);
 
     {
-      urge::Audio::Get().BGMPlay(std::string(filename_data, filename_size),
-          volume);
+      urge::Audio::Get().BGMPlay(CopyRubyString(filename_val), volume);
     }
 
     return Qnil;
   } else if (argc == 3) {
     // bgm_play(filename, volume, pitch)
     VALUE filename_val;
-    const char* filename_data;
-    size_t filename_size;
     int volume, pitch;
     ParseArgs(argc, argv, "oii", &filename_val, &volume, &pitch);
-    CheckString(filename_val, &filename_data, &filename_size);
+    filename_val = rb_obj_as_string(filename_val);
 
     {
-      urge::Audio::Get().BGMPlay(std::string(filename_data, filename_size),
-          volume, pitch);
+      urge::Audio::Get().BGMPlay(CopyRubyString(filename_val), volume, pitch);
     }
 
     return Qnil;
   } else if (argc == 4) {
     // bgm_play(filename, volume, pitch, pos)
     VALUE filename_val;
-    const char* filename_data;
-    size_t filename_size;
     int volume, pitch;
     double pos;
     ParseArgs(argc, argv, "oiif", &filename_val, &volume, &pitch, &pos);
-    CheckString(filename_val, &filename_data, &filename_size);
+    filename_val = rb_obj_as_string(filename_val);
 
     {
-      urge::Audio::Get().BGMPlay(std::string(filename_data, filename_size),
-          volume, pitch, static_cast<float>(pos));
+      urge::Audio::Get().BGMPlay(CopyRubyString(filename_val), volume, pitch,
+          static_cast<float>(pos));
     }
 
     return Qnil;
@@ -134,59 +124,49 @@ RB_FUNC(Audio_BGSPlay) {
   if (argc == 1) {
     // bgs_play(filename)
     VALUE filename_val;
-    const char* filename_data;
-    size_t filename_size;
     ParseArgs(argc, argv, "o", &filename_val);
-    CheckString(filename_val, &filename_data, &filename_size);
+    filename_val = rb_obj_as_string(filename_val);
 
     {
-      urge::Audio::Get().BGSPlay(std::string(filename_data, filename_size));
+      urge::Audio::Get().BGSPlay(CopyRubyString(filename_val));
     }
 
     return Qnil;
   } else if (argc == 2) {
     // bgs_play(filename, volume)
     VALUE filename_val;
-    const char* filename_data;
-    size_t filename_size;
     int volume;
     ParseArgs(argc, argv, "oi", &filename_val, &volume);
-    CheckString(filename_val, &filename_data, &filename_size);
+    filename_val = rb_obj_as_string(filename_val);
 
     {
-      urge::Audio::Get().BGSPlay(std::string(filename_data, filename_size),
-          volume);
+      urge::Audio::Get().BGSPlay(CopyRubyString(filename_val), volume);
     }
 
     return Qnil;
   } else if (argc == 3) {
     // bgs_play(filename, volume, pitch)
     VALUE filename_val;
-    const char* filename_data;
-    size_t filename_size;
     int volume, pitch;
     ParseArgs(argc, argv, "oii", &filename_val, &volume, &pitch);
-    CheckString(filename_val, &filename_data, &filename_size);
+    filename_val = rb_obj_as_string(filename_val);
 
     {
-      urge::Audio::Get().BGSPlay(std::string(filename_data, filename_size),
-          volume, pitch);
+      urge::Audio::Get().BGSPlay(CopyRubyString(filename_val), volume, pitch);
     }
 
     return Qnil;
   } else if (argc == 4) {
     // bgs_play(filename, volume, pitch, pos)
     VALUE filename_val;
-    const char* filename_data;
-    size_t filename_size;
     int volume, pitch;
     double pos;
     ParseArgs(argc, argv, "oiif", &filename_val, &volume, &pitch, &pos);
-    CheckString(filename_val, &filename_data, &filename_size);
+    filename_val = rb_obj_as_string(filename_val);
 
     {
-      urge::Audio::Get().BGSPlay(std::string(filename_data, filename_size),
-          volume, pitch, static_cast<float>(pos));
+      urge::Audio::Get().BGSPlay(CopyRubyString(filename_val), volume, pitch,
+          static_cast<float>(pos));
     }
 
     return Qnil;
@@ -231,43 +211,35 @@ RB_FUNC(Audio_MEPlay) {
   if (argc == 1) {
     // me_play(filename)
     VALUE filename_val;
-    const char* filename_data;
-    size_t filename_size;
     ParseArgs(argc, argv, "o", &filename_val);
-    CheckString(filename_val, &filename_data, &filename_size);
+    filename_val = rb_obj_as_string(filename_val);
 
     {
-      urge::Audio::Get().MEPlay(std::string(filename_data, filename_size));
+      urge::Audio::Get().MEPlay(CopyRubyString(filename_val));
     }
 
     return Qnil;
   } else if (argc == 2) {
     // me_play(filename, volume)
     VALUE filename_val;
-    const char* filename_data;
-    size_t filename_size;
     int volume;
     ParseArgs(argc, argv, "oi", &filename_val, &volume);
-    CheckString(filename_val, &filename_data, &filename_size);
+    filename_val = rb_obj_as_string(filename_val);
 
     {
-      urge::Audio::Get().MEPlay(std::string(filename_data, filename_size),
-          volume);
+      urge::Audio::Get().MEPlay(CopyRubyString(filename_val), volume);
     }
 
     return Qnil;
   } else if (argc == 3) {
     // me_play(filename, volume, pitch)
     VALUE filename_val;
-    const char* filename_data;
-    size_t filename_size;
     int volume, pitch;
     ParseArgs(argc, argv, "oii", &filename_val, &volume, &pitch);
-    CheckString(filename_val, &filename_data, &filename_size);
+    filename_val = rb_obj_as_string(filename_val);
 
     {
-      urge::Audio::Get().MEPlay(std::string(filename_data, filename_size),
-          volume, pitch);
+      urge::Audio::Get().MEPlay(CopyRubyString(filename_val), volume, pitch);
     }
 
     return Qnil;
@@ -301,43 +273,35 @@ RB_FUNC(Audio_SEPlay) {
   if (argc == 1) {
     // se_play(filename)
     VALUE filename_val;
-    const char* filename_data;
-    size_t filename_size;
     ParseArgs(argc, argv, "o", &filename_val);
-    CheckString(filename_val, &filename_data, &filename_size);
+    filename_val = rb_obj_as_string(filename_val);
 
     {
-      urge::Audio::Get().SEPlay(std::string(filename_data, filename_size));
+      urge::Audio::Get().SEPlay(CopyRubyString(filename_val));
     }
 
     return Qnil;
   } else if (argc == 2) {
     // se_play(filename, volume)
     VALUE filename_val;
-    const char* filename_data;
-    size_t filename_size;
     int volume;
     ParseArgs(argc, argv, "oi", &filename_val, &volume);
-    CheckString(filename_val, &filename_data, &filename_size);
+    filename_val = rb_obj_as_string(filename_val);
 
     {
-      urge::Audio::Get().SEPlay(std::string(filename_data, filename_size),
-          volume);
+      urge::Audio::Get().SEPlay(CopyRubyString(filename_val), volume);
     }
 
     return Qnil;
   } else if (argc == 3) {
     // se_play(filename, volume, pitch)
     VALUE filename_val;
-    const char* filename_data;
-    size_t filename_size;
     int volume, pitch;
     ParseArgs(argc, argv, "oii", &filename_val, &volume, &pitch);
-    CheckString(filename_val, &filename_data, &filename_size);
+    filename_val = rb_obj_as_string(filename_val);
 
     {
-      urge::Audio::Get().SEPlay(std::string(filename_data, filename_size),
-          volume, pitch);
+      urge::Audio::Get().SEPlay(CopyRubyString(filename_val), volume, pitch);
     }
 
     return Qnil;

@@ -51,10 +51,7 @@ RB_FUNC(GPURenderPipeline_GetBindGroupLayout) {
       result->AddRef();
   }
 
-  VALUE value = WrapObject(result, kGPUBindGroupLayoutDataType);
-  if (result)
-    result->Release();
-  return value;
+  return WrapOwnedObject(result, kGPUBindGroupLayoutDataType);
 }
 
 void InitGPURenderPipelineBindingAppend(VALUE klass);

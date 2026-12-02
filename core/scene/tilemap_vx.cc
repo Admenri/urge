@@ -382,9 +382,6 @@ RefPtr<Bitmap> TilemapVX::GetBitmap(int32_t index) {
 }
 
 ATTR_DEF(TilemapVX, RefPtr<Viewport>, Viewport) {
-  if (value.has_value() && above_)
-    above_->Attr_Parent(*value);
-
   auto parent_value = Node::Attr_Parent(value);
   if (parent_value.has_value()) {
     auto parent = *parent_value;
@@ -393,6 +390,11 @@ ATTR_DEF(TilemapVX, RefPtr<Viewport>, Viewport) {
   } else {
     return std::nullopt;
   }
+}
+
+void TilemapVX::ParentChanged(const RefPtr<Node>& parent) {
+  if (above_)
+    above_->Attr_Parent(parent);
 }
 
 ATTR_DEF(TilemapVX, bool, Visible) {

@@ -93,6 +93,7 @@ RB_FUNC(Tilemap_GetBitmaps) {
 RB_DEF_TYPE_INHERIT(TilemapVX, Node);
 
 RB_FUNC(TilemapVX_initialize) {
+  CheckInitializer(self, kTilemapVXDataType);
   if (argc == 0) {
     // initialize()
     urge::ExceptionState exception_state;
@@ -108,10 +109,7 @@ RB_FUNC(TilemapVX_initialize) {
     }
     RaiseException(exception_state);
 
-    VALUE object = SetupSelfData(self, result);
-    if (result)
-      result->Release();
-    return object;
+    return AttachOwnedObject(self, result, kTilemapVXDataType);
   } else if (argc == 1) {
     // initialize(viewport)
     urge::ExceptionState exception_state;
@@ -131,10 +129,7 @@ RB_FUNC(TilemapVX_initialize) {
     }
     RaiseException(exception_state);
 
-    VALUE object = SetupSelfData(self, result);
-    if (result)
-      result->Release();
-    return object;
+    return AttachOwnedObject(self, result, kTilemapVXDataType);
   } else if (argc == 2) {
     // initialize(viewport, tilesize)
     urge::ExceptionState exception_state;
@@ -155,10 +150,7 @@ RB_FUNC(TilemapVX_initialize) {
     }
     RaiseException(exception_state);
 
-    VALUE object = SetupSelfData(self, result);
-    if (result)
-      result->Release();
-    return object;
+    return AttachOwnedObject(self, result, kTilemapVXDataType);
   } else {
     ArgcError(argc);
   }
@@ -208,10 +200,7 @@ RB_FUNC(TilemapVX_GetBitmap) {
       result->AddRef();
   }
 
-  VALUE value = WrapObject(result, kBitmapDataType);
-  if (result)
-    result->Release();
-  return value;
+  return WrapOwnedObject(result, kBitmapDataType);
 }
 
 // Attribute: viewport (MaybePtr<Viewport>)

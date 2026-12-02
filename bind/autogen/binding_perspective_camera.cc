@@ -34,6 +34,7 @@ namespace binding {
 RB_DEF_TYPE_INHERIT(PerspectiveCamera, Camera);
 
 RB_FUNC(PerspectiveCamera_initialize) {
+  CheckInitializer(self, kPerspectiveCameraDataType);
 
   urge::PerspectiveCamera* result = nullptr;
 
@@ -44,10 +45,7 @@ RB_FUNC(PerspectiveCamera_initialize) {
       result->AddRef();
   }
 
-  VALUE object = SetupSelfData(self, result);
-  if (result)
-    result->Release();
-  return object;
+  return AttachOwnedObject(self, result, kPerspectiveCameraDataType);
 }
 
 // Attribute: fov (float)

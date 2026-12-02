@@ -25,6 +25,7 @@
 #include <algorithm>
 #include <cmath>
 #include <set>
+#include <string_view>
 #include <utility>
 
 #include "core/common/exception.h"
@@ -45,6 +46,11 @@ namespace {
 
 bool IsFinalTarget(const std::string& name) {
   return name.empty() || name == "screen" || name == "output";
+}
+
+std::string_view ShadowOutput(const RenderGraphPass3D& pass) {
+  return pass.colors().empty() ? std::string_view("shadow")
+                               : std::string_view(pass.colors().front());
 }
 
 }
@@ -404,6 +410,7 @@ void RenderGraph3D::RemovePass(std::string name) {
                                  return true;
                                }),
                 passes_.end());
+  PruneShadowTargets();
 }
 
 void RenderGraph3D::Clear() {
@@ -499,6 +506,7 @@ void RenderGraph3D::SetTextureScale(URGE_EXCEPT,
 
 RefPtr<RenderTarget3D> RenderGraph3D::GetTexture(URGE_EXCEPT,
                                                  std::string name) {
+  PruneShadowTargets();
   return Target(exception_state, name);
 }
 
@@ -508,6 +516,15 @@ std::vector<std::string> RenderGraph3D::TextureNames() const {
   for (const auto& entry : textures_)
     names.push_back(entry.first);
   return names;
+}
+
+void RenderGraph3D::PruneShadowTargets() {
+  std::erase_if(shadow_targets_, [&](const auto& target) {
+    return std::none_of(passes_.begin(), passes_.end(), [&](const auto& pass) {
+      return pass->kind() == 0 && pass->depth_only() &&
+             pass->colors().size() <= 1 && ShadowOutput(*pass) == target.first;
+    });
+  });
 }
 
 RefPtr<RenderTarget3D> RenderGraph3D::ShadowTarget(URGE_EXCEPT,
@@ -649,8 +666,7 @@ std::vector<size_t> RenderGraph3D::BuildOrder(URGE_EXCEPT) const {
       return {};
     }
     if (pass->enabled() && pass->kind() == 0 && pass->depth_only()) {
-      const std::string shadow_name =
-          pass->colors().empty() ? "shadow" : pass->colors()[0];
+      const std::string shadow_name(ShadowOutput(*pass));
       if (pass->colors().size() > 1 || IsFinalTarget(shadow_name)) {
         exception_state.Throw(ExceptionState::kRGSSError,
                               "render graph 3d: shadow pass '{}' needs exactly "
@@ -707,8 +723,7 @@ std::vector<size_t> RenderGraph3D::BuildOrder(URGE_EXCEPT) const {
 void RenderGraph3D::ExecuteShadowPass(URGE_EXCEPT,
                                       RenderContext3D* context,
                                       RenderGraphPass3D* pass) {
-  const std::string target_name =
-      pass->colors().empty() ? std::string("shadow") : pass->colors()[0];
+  const std::string target_name(ShadowOutput(*pass));
   context->SetCullOverride(pass->cull_override());
   context->SetSortBackToFront(false);
 
@@ -924,6 +939,7 @@ void RenderGraph3D::Execute(URGE_EXCEPT, RenderContext3D* context) {
   if (!context || !context->GetTarget())
     return;
 
+  PruneShadowTargets();
   final_target_ = context->GetTarget();
   if (camera_)
     context->SetViewProjection(camera_);

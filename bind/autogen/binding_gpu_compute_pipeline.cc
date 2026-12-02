@@ -51,10 +51,7 @@ RB_FUNC(GPUComputePipeline_GetBindGroupLayout) {
       result->AddRef();
   }
 
-  VALUE value = WrapObject(result, kGPUBindGroupLayoutDataType);
-  if (result)
-    result->Release();
-  return value;
+  return WrapOwnedObject(result, kGPUBindGroupLayoutDataType);
 }
 
 void InitGPUComputePipelineBindingAppend(VALUE klass);

@@ -37,6 +37,7 @@ namespace binding {
 RB_DEF_TYPE_INHERIT(Node, Disposable);
 
 RB_FUNC(Node_initialize) {
+  CheckInitializer(self, kNodeDataType);
 
   urge::Node* result = nullptr;
 
@@ -47,13 +48,11 @@ RB_FUNC(Node_initialize) {
       result->AddRef();
   }
 
-  VALUE object = SetupSelfData(self, result);
-  if (result)
-    result->Release();
-  return object;
+  return AttachOwnedObject(self, result, kNodeDataType);
 }
 
 RB_FUNC(Node_initialize_copy) {
+  CheckInitializer(self, kNodeDataType);
   VALUE other_val = Qnil;
   CheckArgc(argc, 1);
   ParseArgs(argc, argv, "o", &other_val);
@@ -69,10 +68,7 @@ RB_FUNC(Node_initialize_copy) {
       result->AddRef();
   }
 
-  VALUE object = SetupSelfData(self, result);
-  if (result)
-    result->Release();
-  return object;
+  return AttachOwnedObject(self, result, kNodeDataType);
 }
 
 RB_FUNC(Node_Render) {

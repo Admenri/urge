@@ -34,6 +34,7 @@ namespace binding {
 RB_DEF_TYPE_INHERIT(OrthographicCamera, Camera);
 
 RB_FUNC(OrthographicCamera_initialize) {
+  CheckInitializer(self, kOrthographicCameraDataType);
 
   urge::OrthographicCamera* result = nullptr;
 
@@ -44,10 +45,7 @@ RB_FUNC(OrthographicCamera_initialize) {
       result->AddRef();
   }
 
-  VALUE object = SetupSelfData(self, result);
-  if (result)
-    result->Release();
-  return object;
+  return AttachOwnedObject(self, result, kOrthographicCameraDataType);
 }
 
 // Attribute: size (float)

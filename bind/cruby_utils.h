@@ -30,45 +30,71 @@ extern "C" int rb_objspace_garbage_object_p(VALUE obj);
 
 namespace binding {
 
-#define RB_DATATYPE_PARENT(Klass, Name, Free, Compact, Parent) \
-  const rb_data_type_t k##Klass##DataType = {                  \
-      Name, {nullptr, Free, nullptr, Compact, {}}, Parent, nullptr, 0}
+// The native object only caches this weak back-pointer. The Ruby wrapper
+// owns the record and one native reference. A retiring wrapper can never
+// clear a newer wrapper's cache entry.
+struct NativeWrapper {
+  urge::Object* object;
+  VALUE self;
+  VALUE window_attributes = Qnil;
+};
 
-#define RB_DATATYPE(Klass, Name, Free, Compact) \
-  RB_DATATYPE_PARENT(Klass, Name, Free, Compact, nullptr)
-
-#define RB_DECL_TYPE(Klass) extern const rb_data_type_t k##Klass##DataType;
-
-#define RB_DEF_TYPE(Klass) \
-  RB_DATATYPE(Klass, #Klass, ReleaseDataType<urge::Klass>, \
-              CompactDataType<urge::Klass>)
-
-#define RB_DEF_TYPE_INHERIT(Klass, Parent)                        \
-  RB_DATATYPE_PARENT(Klass, #Klass, ReleaseDataType<urge::Klass>, \
-                     CompactDataType<urge::Klass>, &k##Parent##DataType)
-
-#define RB_FUNC(name) static VALUE name(int argc, VALUE* argv, VALUE self)
-
-template <typename Ty>
-inline void ReleaseDataType(void* ptr) {
-  if (ptr)
-    static_cast<Ty*>(ptr)->Release();
+inline NativeWrapper* GetNativeWrapper(VALUE self) {
+  return static_cast<NativeWrapper*>(RTYPEDDATA_DATA(self));
 }
 
-// The cached wrapper is a weak reference (never marked), so it must be refreshed
-// when compaction relocates it. Stale/dead caches are rejected in WrapObject.
-template <typename Ty>
-inline void CompactDataType(void* ptr) {
+inline void ReleaseDataType(void* ptr) {
   if (!ptr)
     return;
-  auto* obj = static_cast<Ty*>(ptr);
-  auto tag = static_cast<VALUE>(obj->script_tag());
-  if (tag)
-    obj->set_script_tag(rb_gc_location(tag));
+  auto* wrapper = static_cast<NativeWrapper*>(ptr);
+  auto* object = wrapper->object;
+  if (object->script_tag() == reinterpret_cast<std::uintptr_t>(wrapper))
+    object->set_script_tag(0);
+  object->Release();
+  ruby_xfree(wrapper);
 }
+
+void SyncNativeMemoryUsage();
+
+inline void MarkWindowAttributes(void* ptr) {
+  if (auto* wrapper = static_cast<NativeWrapper*>(ptr))
+    rb_gc_mark_movable(wrapper->window_attributes);
+}
+
+inline void CompactDataType(void* ptr) {
+  if (auto* wrapper = static_cast<NativeWrapper*>(ptr)) {
+    wrapper->self = rb_gc_location(wrapper->self);
+    if (!NIL_P(wrapper->window_attributes))
+      wrapper->window_attributes = rb_gc_location(wrapper->window_attributes);
+  }
+}
+
+template <typename Ty>
+inline size_t DataTypeSize(const void* ptr) {
+  if (!ptr)
+    return 0;
+  auto* wrapper = static_cast<const NativeWrapper*>(ptr);
+  size_t size = sizeof(NativeWrapper) + sizeof(Ty);
+  if constexpr (requires(const Ty& obj) { obj.OwnedResourceBytes(); })
+    size += static_cast<const Ty*>(wrapper->object)->OwnedResourceBytes();
+  return size;
+}
+
+#define RB_DATATYPE_PARENT(Klass, Parent, Mark)                          \
+  const rb_data_type_t k##Klass##DataType = {                             \
+      #Klass, {Mark, ReleaseDataType, DataTypeSize<urge::Klass>,          \
+               CompactDataType, {}}, Parent, nullptr, 0}
+#define RB_DECL_TYPE(Klass) extern const rb_data_type_t k##Klass##DataType;
+#define RB_DEF_TYPE(Klass) RB_DATATYPE_PARENT(Klass, nullptr, nullptr)
+#define RB_DEF_TYPE_INHERIT(Klass, Parent) \
+  RB_DATATYPE_PARENT(Klass, &k##Parent##DataType, nullptr)
+#define RB_DEF_WINDOW_TYPE_INHERIT(Klass, Parent) \
+  RB_DATATYPE_PARENT(Klass, &k##Parent##DataType, MarkWindowAttributes)
+#define RB_FUNC(name) static VALUE name(int argc, VALUE* argv, VALUE self)
 
 extern VALUE g_reset_exception;
 extern VALUE g_rgss_exception;
+void RegisterRGSSExceptionRoots();
 
 using RubyMethod = VALUE (*)(int argc, VALUE* argv, VALUE self);
 inline void DefineMethod(VALUE klass, const char* name, RubyMethod func) {
@@ -109,16 +135,6 @@ inline VALUE ClassAllocate(VALUE klass) {
   return rb_data_typed_object_wrap(klass, nullptr, DataType);
 }
 
-template <typename Ty>
-inline VALUE SetupSelfData(VALUE self, Ty* data) {
-  RTYPEDDATA_DATA(self) = data;
-  if (data) {
-    data->AddRef();
-    data->set_script_tag(self);
-  }
-  return self;
-}
-
 [[noreturn]] void RaiseMissingInstanceData(VALUE self);
 
 bool IsLegacyDisposable(VALUE self);
@@ -126,28 +142,50 @@ void CheckDisposedInstanceData(VALUE self);
 
 template <typename Ty, bool kAllowDisposed = false>
 inline Ty* GetSelfData(VALUE self) {
-  auto* ptr = static_cast<Ty*>(RTYPEDDATA_DATA(self));
-  if (!ptr)
-    RaiseMissingInstanceData(self);
-  if constexpr (!kAllowDisposed)
-    CheckDisposedInstanceData(self);
-  return ptr;
+  if constexpr (!std::is_base_of_v<urge::Object, Ty>) {
+    // Win32API uses its own typed data and allocator.
+    auto* data = static_cast<Ty*>(RTYPEDDATA_DATA(self));
+    if (!data)
+      RaiseMissingInstanceData(self);
+    return data;
+  } else {
+    auto* wrapper = GetNativeWrapper(self);
+    if (!wrapper)
+      RaiseMissingInstanceData(self);
+    if constexpr (!kAllowDisposed)
+      CheckDisposedInstanceData(self);
+    return static_cast<Ty*>(wrapper->object);
+  }
 }
 
-template <typename Ty>
-inline VALUE WrapObject(Ty* ptr, const rb_data_type_t& type) {
-  if (!ptr)
-    return Qnil;
-  // Return the canonical wrapper so the same C++ object maps to the same Ruby
-  // object. The cache is weak: reject dead (awaiting sweep) or reused slots.
-  VALUE cached = static_cast<VALUE>(ptr->script_tag());
-  if (cached && !RB_SPECIAL_CONST_P(cached) &&
-      !rb_objspace_garbage_object_p(cached) && RTYPEDDATA_P(cached) &&
-      RTYPEDDATA_DATA(cached) == ptr)
-    return cached;
-  VALUE klass = rb_const_get(rb_cObject, rb_intern(type.wrap_struct_name));
-  VALUE object = rb_obj_alloc(klass);
-  return SetupSelfData(object, ptr);
+// Both entry points consume one native reference even if Ruby allocation or
+// lookup raises. nil in klass requests a lookup of the registered class.
+VALUE AttachOwnedObject(VALUE self,
+                        urge::Object* object,
+                        const rb_data_type_t& type);
+VALUE LoadOwnedObject(VALUE klass,
+                      urge::Object* object,
+                      const rb_data_type_t& type);
+VALUE WrapOwnedObject(urge::Object* object, const rb_data_type_t& type);
+
+inline VALUE WrapObject(urge::Object* object, const rb_data_type_t& type) {
+  if (object)
+    object->AddRef();
+  return WrapOwnedObject(object, type);
+}
+
+inline void CheckInitializer(VALUE self, const rb_data_type_t& type) {
+  rb_check_frozen(self);
+  if (!RTYPEDDATA_P(self) || RTYPEDDATA_TYPE(self) != &type)
+    rb_raise(rb_eTypeError, "incompatible native initializer for %s",
+             type.wrap_struct_name);
+}
+
+inline bool WrapperMatches(VALUE value,
+                           const urge::Object* object,
+                           const rb_data_type_t& type) {
+  return !NIL_P(value) && rb_typeddata_is_kind_of(value, &type) &&
+         GetNativeWrapper(value) && GetNativeWrapper(value)->object == object;
 }
 
 inline void RaiseException(const urge::ExceptionState& exception_state) {
@@ -181,10 +219,10 @@ inline void RaiseException(const urge::ExceptionState& exception_state) {
 template <typename Ty, bool kNullable = false>
 inline Ty* CheckObject(VALUE value, const rb_data_type_t& type) {
   if (!NIL_P(value)) {
-    auto* ptr = static_cast<Ty*>(rb_check_typeddata(value, &type));
-    if (!ptr)
+    auto* wrapper = static_cast<NativeWrapper*>(rb_check_typeddata(value, &type));
+    if (!wrapper)
       RaiseMissingInstanceData(value);
-    return ptr;
+    return static_cast<Ty*>(wrapper->object);
   }
   if constexpr (!kNullable)
     rb_raise(rb_eTypeError, "wrong argument type nil (expected %s)",
@@ -197,11 +235,18 @@ inline Ty* CheckMaybeObject(VALUE value, const rb_data_type_t& type) {
   return CheckObject<Ty, true>(value, type);
 }
 
-inline void CheckString(VALUE value, const char** data, size_t* size) {
-  VALUE string = rb_obj_as_string(value);
-  *data = RSTRING_PTR(string);
-  *size = static_cast<size_t>(RSTRING_LEN(string));
+// Copy the bytes in the native phase, after all argument coercion is complete.
+inline std::string CopyRubyString(VALUE string) {
+  std::string result(RSTRING_PTR(string), static_cast<size_t>(RSTRING_LEN(string)));
+  RB_GC_GUARD(string);
+  return result;
 }
+
+VALUE WrapOwnedString(std::string* value, bool binary);
+
+VALUE GetWindowCachedAttribute(VALUE self, const char* name);
+void SetWindowCachedAttribute(VALUE self, const char* name, VALUE value);
+void ClearWindowAttributeCache(VALUE self);
 
 template <typename Ty>
 struct VectorCodec;
@@ -212,6 +257,20 @@ inline VALUE WrapVectorOf(const std::vector<Ty>& values) {
   for (const Ty& value : values)
     rb_ary_push(array, VectorCodec<Ty>::To(value));
   return array;
+}
+
+template <typename Ty>
+inline VALUE WrapOwnedVector(std::vector<Ty>* value) {
+  return rb_ensure(
+      [](VALUE raw) -> VALUE {
+        return WrapVectorOf(*reinterpret_cast<std::vector<Ty>*>(raw));
+      },
+      reinterpret_cast<VALUE>(value),
+      [](VALUE raw) -> VALUE {
+        delete reinterpret_cast<std::vector<Ty>*>(raw);
+        return Qnil;
+      },
+      reinterpret_cast<VALUE>(value));
 }
 
 template <typename Ty>
@@ -376,13 +435,14 @@ inline Ty CheckInteger(VALUE value) {
     return WrapConstant(result);                              \
   }
 
-#define BINDING_INT_SET(ty, cap, value_ty, setup, write, finish) \
+#define BINDING_INT_SET(ty, cap, value_ty, validate, setup, write, finish) \
   RB_FUNC(ty##_##cap##Equal) {                                  \
-    setup;                                                       \
+    validate;                                                    \
     CheckArgc(argc, 1);                                          \
     VALUE value_arg = Qnil;                                     \
     ParseArgs(argc, argv, "o", &value_arg);                     \
     value_ty value = CheckInteger<value_ty>(value_arg);          \
+    setup;                                                       \
     {                                                            \
       write;                                                     \
     }                                                            \
@@ -396,6 +456,7 @@ inline Ty CheckInteger(VALUE value) {
                   self_obj->Attr_##cap(), (void)0)
 #define BINDING_ATTR_INT_TYPED_SET(ty, selfty, cap, value_ty)           \
   BINDING_INT_SET(ty, cap, value_ty,                                    \
+                  (void)GetSelfData<selfty>(self),                    \
                   auto* self_obj = GetSelfData<selfty>(self),          \
                   self_obj->Attr_##cap(value), (void)0)
 #define BINDING_ATTR_INT_TYPED(ty, selfty, cap, value_ty) \
@@ -406,7 +467,7 @@ inline Ty CheckInteger(VALUE value) {
   BINDING_INT_GET(ty, cap, value_ty, (void)self,                     \
                   selfty::Attr_##cap(), (void)0)
 #define BINDING_CLASS_ATTR_INT_TYPED_SET(ty, selfty, cap, value_ty) \
-  BINDING_INT_SET(ty, cap, value_ty, (void)self,                     \
+  BINDING_INT_SET(ty, cap, value_ty, (void)0, (void)self,            \
                   selfty::Attr_##cap(value), (void)0)
 #define BINDING_CLASS_ATTR_INT_TYPED(ty, selfty, cap, value_ty) \
   BINDING_CLASS_ATTR_INT_TYPED_GET(ty, selfty, cap, value_ty)    \
@@ -420,6 +481,7 @@ inline Ty CheckInteger(VALUE value) {
                   RaiseException(exception_state))
 #define BINDING_ATTR_INT_TYPED_SET_EXC(ty, selfty, cap, value_ty)       \
   BINDING_INT_SET(ty, cap, value_ty,                                    \
+                  (void)GetSelfData<selfty>(self),                    \
                   urge::ExceptionState exception_state;              \
                   auto* self_obj = GetSelfData<selfty>(self),          \
                   self_obj->Attr_##cap(exception_state, value),       \
@@ -435,6 +497,7 @@ inline Ty CheckInteger(VALUE value) {
                   RaiseException(exception_state))
 #define BINDING_CLASS_ATTR_INT_TYPED_SET_EXC(ty, selfty, cap, value_ty) \
   BINDING_INT_SET(ty, cap, value_ty,                                    \
+                  (void)0,                                            \
                   urge::ExceptionState exception_state; (void)self,   \
                   selfty::Attr_##cap(exception_state, value),         \
                   RaiseException(exception_state))
@@ -480,10 +543,11 @@ inline Ty CheckInteger(VALUE value) {
     return result ? Qtrue : Qfalse;             \
   }                                             \
   RB_FUNC(ty##_##cap##Equal) {                  \
-    auto* self_obj = GetSelfData<selfty>(self); \
+    (void)GetSelfData<selfty>(self);             \
     CheckArgc(argc, 1);                         \
     bool value = false;                         \
     ParseArgs(argc, argv, "b", &value);         \
+    auto* self_obj = GetSelfData<selfty>(self); \
     {                                           \
       self_obj->Attr_##cap(value != 0);         \
     }                                           \
@@ -498,9 +562,7 @@ inline Ty CheckInteger(VALUE value) {
     {                                                          \
       result = new std::vector<elem>(*self_obj->Attr_##cap()); \
     }                                                          \
-    VALUE value = WrapVectorOf<elem>(*result);                 \
-    delete result;                                             \
-    return value;                                              \
+    return WrapOwnedVector(result);                               \
   }                                                            \
   RB_FUNC(ty##_##cap##Equal) {                                 \
     auto* self_obj = GetSelfData<selfty>(self);                \
@@ -526,10 +588,7 @@ inline Ty CheckInteger(VALUE value) {
       if (result)                                                  \
         result->AddRef();                                          \
     }                                                              \
-    VALUE value = WrapObject(result, dataty);                      \
-    if (result)                                                    \
-      result->Release();                                           \
-    return value;                                                  \
+    return WrapOwnedObject(result, dataty);                       \
   }                                                                \
   RB_FUNC(ty##_##cap##Equal) {                                     \
     auto* self_obj = GetSelfData<selfty>(self);                    \
@@ -543,42 +602,49 @@ inline Ty CheckInteger(VALUE value) {
     return Qnil;                                                   \
   }
 
-#define BINDING_ATTR_OBJECT_REF(ty, selfty, cap, objty, dataty, check) \
-  RB_FUNC(ty##_##cap) {                                                \
-    auto* self_obj = GetSelfData<selfty>(self);                        \
-    CheckArgc(argc, 0);                                                \
-    objty* result = nullptr;                                           \
-    {                                                                  \
-      urge::RefPtr<objty> ptr = *self_obj->Attr_##cap();               \
-      result = ptr.get();                                              \
-      if (result)                                                      \
-        result->AddRef();                                              \
-    }                                                                  \
-    VALUE cached = rb_iv_get(self, "_" #cap);                          \
-    if (!NIL_P(cached) &&                                              \
-        CheckMaybeObject<objty>(cached, dataty) == result) {            \
-      if (result)                                                      \
-        result->Release();                                             \
-      return cached;                                                   \
-    }                                                                  \
-    VALUE object = WrapObject(result, dataty);                         \
-    if (result)                                                        \
-      result->Release();                                               \
-    rb_iv_set(self, "_" #cap, object);                                 \
-    return object;                                                     \
-  }                                                                    \
-  RB_FUNC(ty##_##cap##Equal) {                                         \
-    auto* self_obj = GetSelfData<selfty>(self);                        \
-    CheckArgc(argc, 1);                                                \
-    VALUE value = Qnil;                                                \
-    ParseArgs(argc, argv, "o", &value);                                \
-    objty* object = check<objty>(value, dataty);                       \
-    {                                                                  \
-      self_obj->Attr_##cap(object);                                    \
-    }                                                                  \
-    rb_iv_set(self, "_" #cap, value);                                  \
-    return Qnil;                                                       \
+#define BINDING_ATTR_OBJECT_REF_WITH_CACHE(ty, selfty, cap, objty, dataty, check, \
+                                           get_cached, set_cached)             \
+  RB_FUNC(ty##_##cap) {                                                          \
+    (void)GetSelfData<selfty>(self);                                              \
+    CheckArgc(argc, 0);                                                          \
+    VALUE cached = get_cached(self, "_" #cap);                                   \
+    auto* self_obj = GetSelfData<selfty>(self);                                   \
+    objty* result = nullptr;                                                     \
+    {                                                                            \
+      urge::RefPtr<objty> ptr = *self_obj->Attr_##cap();                           \
+      result = ptr.get();                                                         \
+      if (result)                                                                \
+        result->AddRef();                                                        \
+    }                                                                            \
+    if (WrapperMatches(cached, result, dataty)) {                                 \
+      result->Release();                                                         \
+      return cached;                                                             \
+    }                                                                            \
+    VALUE object = WrapOwnedObject(result, dataty);                               \
+    set_cached(self, "_" #cap, object);                                          \
+    return object;                                                               \
+  }                                                                              \
+  RB_FUNC(ty##_##cap##Equal) {                                                     \
+    auto* self_obj = GetSelfData<selfty>(self);                                   \
+    CheckArgc(argc, 1);                                                          \
+    VALUE value = Qnil;                                                          \
+    ParseArgs(argc, argv, "o", &value);                                          \
+    objty* object = check<objty>(value, dataty);                                  \
+    rb_check_frozen(self);                                                       \
+    self_obj->Attr_##cap(object);                                                \
+    if (self_obj->Attr_##cap()->get() == object)                                 \
+      set_cached(self, "_" #cap, value);                                         \
+    return Qnil;                                                                 \
   }
+
+#define BINDING_ATTR_OBJECT_REF(ty, selfty, cap, objty, dataty, check) \
+  BINDING_ATTR_OBJECT_REF_WITH_CACHE(ty, selfty, cap, objty, dataty,    \
+                                     check, rb_iv_get, rb_iv_set)
+
+#define BINDING_WINDOW_ATTR_OBJECT_REF(ty, selfty, cap, objty, dataty, check) \
+  BINDING_ATTR_OBJECT_REF_WITH_CACHE(ty, selfty, cap, objty, dataty, check,   \
+                                     GetWindowCachedAttribute,               \
+                                     SetWindowCachedAttribute)
 
 #define BINDING_CLASS_ATTR_INT(ty, selfty, cap)                     \
   BINDING_CLASS_ATTR_INT_TYPED(ty, selfty, cap,                      \
@@ -629,9 +695,7 @@ inline Ty CheckInteger(VALUE value) {
     {                                                        \
       result = new std::vector<elem>(*selfty::Attr_##cap()); \
     }                                                        \
-    VALUE value = WrapVectorOf<elem>(*result);               \
-    delete result;                                           \
-    return value;                                            \
+    return WrapOwnedVector(result);                               \
   }                                                          \
   RB_FUNC(ty##_##cap##Equal) {                               \
     CheckArgc(argc, 1);                                      \
@@ -655,10 +719,7 @@ inline Ty CheckInteger(VALUE value) {
       if (result)                                                        \
         result->AddRef();                                                \
     }                                                                    \
-    VALUE value = WrapObject(result, dataty);                            \
-    if (result)                                                          \
-      result->Release();                                                 \
-    return value;                                                        \
+    return WrapOwnedObject(result, dataty);                       \
   }                                                                      \
   RB_FUNC(ty##_##cap##Equal) {                                           \
     CheckArgc(argc, 1);                                                  \
@@ -692,11 +753,12 @@ inline Ty CheckInteger(VALUE value) {
     return result ? Qtrue : Qfalse;                    \
   }                                                    \
   RB_FUNC(ty##_##cap##Equal) {                         \
+    (void)GetSelfData<selfty>(self);                    \
     urge::ExceptionState exception_state;              \
-    auto* self_obj = GetSelfData<selfty>(self);        \
     CheckArgc(argc, 1);                                \
     bool value = false;                                \
     ParseArgs(argc, argv, "b", &value);                \
+    auto* self_obj = GetSelfData<selfty>(self);        \
     self_obj->Attr_##cap(exception_state, value != 0); \
     RaiseException(exception_state);                   \
     return Qnil;                                       \
@@ -707,6 +769,7 @@ inline Ty CheckInteger(VALUE value) {
     urge::ExceptionState exception_state;                                  \
     auto* self_obj = GetSelfData<selfty>(self);                            \
     CheckArgc(argc, 0);                                                    \
+    VALUE cached = rb_iv_get(self, "_" #cap);                              \
     objty* result = nullptr;                                               \
     {                                                                      \
       urge::RefPtr<objty> ptr = *self_obj->Attr_##cap(exception_state);    \
@@ -714,17 +777,15 @@ inline Ty CheckInteger(VALUE value) {
       if (result)                                                          \
         result->AddRef();                                                  \
     }                                                                      \
+    if (exception_state.HadException() && result)                        \
+      result->Release();                                                 \
     RaiseException(exception_state);                                       \
-    VALUE cached = rb_iv_get(self, "_" #cap);                              \
-    if (!NIL_P(cached) &&                                                  \
-        CheckMaybeObject<objty>(cached, dataty) == result) {                \
+    if (WrapperMatches(cached, result, dataty)) {                \
       if (result)                                                          \
         result->Release();                                                 \
       return cached;                                                       \
     }                                                                      \
-    VALUE object = WrapObject(result, dataty);                             \
-    if (result)                                                            \
-      result->Release();                                                   \
+    VALUE object = WrapOwnedObject(result, dataty);                   \
     rb_iv_set(self, "_" #cap, object);                                     \
     return object;                                                         \
   }                                                                        \

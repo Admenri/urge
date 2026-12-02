@@ -56,11 +56,7 @@ RB_FUNC(RenderGraphPass3D_GetName) {
     result = new std::string(self_obj->GetName());
   }
 
-  VALUE value = rb_enc_str_new(
-      result->data(), static_cast<long>(result->size()),
-      rb_utf8_encoding());
-  delete result;
-  return value;
+  return WrapOwnedString(result, false);
 }
 
 RB_FUNC(RenderGraphPass3D_GetColors) {
@@ -73,9 +69,7 @@ RB_FUNC(RenderGraphPass3D_GetColors) {
     result = new std::vector<std::string>(self_obj->GetColors());
   }
 
-  VALUE value = WrapVectorOf<std::string>(*result);
-  delete result;
-  return value;
+  return WrapOwnedVector(result);
 }
 
 RB_FUNC(RenderGraphPass3D_SetColors) {
@@ -106,10 +100,7 @@ RB_FUNC(RenderGraphPass3D_GetClearColor) {
       result->AddRef();
   }
 
-  VALUE value = WrapObject(result, kColorDataType);
-  if (result)
-    result->Release();
-  return value;
+  return WrapOwnedObject(result, kColorDataType);
 }
 
 RB_FUNC(RenderGraphPass3D_SetClearColor) {
@@ -138,9 +129,7 @@ RB_FUNC(RenderGraphPass3D_GetTags) {
     result = new std::vector<std::string>(self_obj->GetTags());
   }
 
-  VALUE value = WrapVectorOf<std::string>(*result);
-  delete result;
-  return value;
+  return WrapOwnedVector(result);
 }
 
 RB_FUNC(RenderGraphPass3D_SetTags) {
@@ -168,9 +157,7 @@ RB_FUNC(RenderGraphPass3D_GetTagIds) {
     result = new std::vector<int32_t>(self_obj->GetTagIds());
   }
 
-  VALUE value = WrapVectorOf<int32_t>(*result);
-  delete result;
-  return value;
+  return WrapOwnedVector(result);
 }
 
 RB_FUNC(RenderGraphPass3D_SetTagIds) {
@@ -189,20 +176,18 @@ RB_FUNC(RenderGraphPass3D_SetTagIds) {
 }
 
 RB_FUNC(RenderGraphPass3D_BindTexture) {
-  auto* self_obj = GetSelfData<urge::RenderGraphPass3D>(self);
+  (void)GetSelfData<urge::RenderGraphPass3D>(self);
 
   CheckArgc(argc, 2);
   VALUE slot_val, texture_val;
-  const char* slot_data;
-  size_t slot_size, texture_size;
-  const char* texture_data;
   ParseArgs(argc, argv, "oo", &slot_val, &texture_val);
-  CheckString(slot_val, &slot_data, &slot_size);
-  CheckString(texture_val, &texture_data, &texture_size);
+  slot_val = rb_obj_as_string(slot_val);
+  texture_val = rb_obj_as_string(texture_val);
+  auto* self_obj = GetSelfData<urge::RenderGraphPass3D>(self);
 
   {
-    self_obj->BindTexture(std::string(slot_data, slot_size),
-        std::string(texture_data, texture_size));
+    self_obj->BindTexture(CopyRubyString(slot_val),
+        CopyRubyString(texture_val));
   }
 
   return Qnil;
@@ -218,9 +203,7 @@ RB_FUNC(RenderGraphPass3D_GetBindings) {
     result = new std::vector<std::string>(self_obj->GetBindings());
   }
 
-  VALUE value = WrapVectorOf<std::string>(*result);
-  delete result;
-  return value;
+  return WrapOwnedVector(result);
 }
 
 RB_FUNC(RenderGraphPass3D_GetReads) {
@@ -233,9 +216,7 @@ RB_FUNC(RenderGraphPass3D_GetReads) {
     result = new std::vector<std::string>(self_obj->GetReads());
   }
 
-  VALUE value = WrapVectorOf<std::string>(*result);
-  delete result;
-  return value;
+  return WrapOwnedVector(result);
 }
 
 RB_FUNC(RenderGraphPass3D_SetReads) {
@@ -266,10 +247,7 @@ RB_FUNC(RenderGraphPass3D_GetMaterial) {
       result->AddRef();
   }
 
-  VALUE value = WrapObject(result, kMaterialPass3DDataType);
-  if (result)
-    result->Release();
-  return value;
+  return WrapOwnedObject(result, kMaterialPass3DDataType);
 }
 
 RB_FUNC(RenderGraphPass3D_SetMaterial) {
@@ -301,10 +279,7 @@ RB_FUNC(RenderGraphPass3D_GetCompute) {
       result->AddRef();
   }
 
-  VALUE value = WrapObject(result, kComputePass3DDataType);
-  if (result)
-    result->Release();
-  return value;
+  return WrapOwnedObject(result, kComputePass3DDataType);
 }
 
 RB_FUNC(RenderGraphPass3D_SetCompute) {
@@ -324,31 +299,29 @@ RB_FUNC(RenderGraphPass3D_SetCompute) {
 }
 
 RB_FUNC(RenderGraphPass3D_GetTexture) {
-  auto* self_obj = GetSelfData<urge::RenderGraphPass3D>(self);
+  (void)GetSelfData<urge::RenderGraphPass3D>(self);
 
   urge::ExceptionState exception_state;
   CheckArgc(argc, 1);
   VALUE name_val;
-  const char* name_data;
-  size_t name_size;
   ParseArgs(argc, argv, "o", &name_val);
-  CheckString(name_val, &name_data, &name_size);
+  name_val = rb_obj_as_string(name_val);
+  auto* self_obj = GetSelfData<urge::RenderGraphPass3D>(self);
 
   urge::GPUTextureView* result = nullptr;
 
   {
     urge::RefPtr<urge::GPUTextureView> value = self_obj->GetTexture(
-        exception_state, std::string(name_data, name_size));
+        exception_state, CopyRubyString(name_val));
     result = value.get();
     if (result)
       result->AddRef();
   }
+  if (exception_state.HadException() && result)
+    result->Release();
   RaiseException(exception_state);
 
-  VALUE value = WrapObject(result, kGPUTextureViewDataType);
-  if (result)
-    result->Release();
-  return value;
+  return WrapOwnedObject(result, kGPUTextureViewDataType);
 }
 
 RB_FUNC(RenderGraphPass3D_GetPass) {
@@ -364,10 +337,7 @@ RB_FUNC(RenderGraphPass3D_GetPass) {
       result->AddRef();
   }
 
-  VALUE value = WrapObject(result, kGPURenderPassEncoderDataType);
-  if (result)
-    result->Release();
-  return value;
+  return WrapOwnedObject(result, kGPURenderPassEncoderDataType);
 }
 
 RB_FUNC(RenderGraphPass3D_GetContext) {
@@ -383,10 +353,7 @@ RB_FUNC(RenderGraphPass3D_GetContext) {
       result->AddRef();
   }
 
-  VALUE value = WrapObject(result, kRenderContext3DDataType);
-  if (result)
-    result->Release();
-  return value;
+  return WrapOwnedObject(result, kRenderContext3DDataType);
 }
 
 RB_FUNC(RenderGraphPass3D_Width) {

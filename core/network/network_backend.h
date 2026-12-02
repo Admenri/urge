@@ -22,8 +22,13 @@
 
 #pragma once
 
+#include <algorithm>
+#include <cstddef>
+#include <deque>
+#include <limits>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "core/network/network.h"
@@ -49,7 +54,78 @@ class WebSocketImpl {
   virtual void Close(int32_t code, const std::string& reason) = 0;
 
  protected:
+  using EventQueue = std::deque<RefPtr<NetworkEvent>>;
+
+  static constexpr size_t kMaxMessageBytes = 16 * 1024 * 1024;
+  static constexpr size_t kMaxQueuedEventBytes = 32 * 1024 * 1024;
+  static constexpr size_t kMaxQueuedSendBytes = 16 * 1024 * 1024;
+  static constexpr const char* kSendBudgetError =
+      "the websocket send buffer has reached its limit";
+  static constexpr const char* kReceiveBudgetError =
+      "the websocket message exceeded the receive size limit";
+
+  static void CountDropped(int32_t& dropped) {
+    if (dropped < std::numeric_limits<int32_t>::max())
+      ++dropped;
+  }
+
+  static void QueueEvent(EventQueue& ready,
+                         EventQueue& incoming,
+                         RefPtr<NetworkEvent> event,
+                         int32_t max_events,
+                         size_t& event_bytes,
+                         int32_t& dropped) {
+    event_bytes += PayloadBytes(*event);
+    incoming.push_back(std::move(event));
+    LimitEvents(ready, incoming, max_events, event_bytes, dropped);
+  }
+
+  static RefPtr<NetworkEvent> PopEvent(EventQueue& ready, size_t& event_bytes) {
+    if (ready.empty())
+      return nullptr;
+
+    auto event = std::move(ready.front());
+    ready.pop_front();
+    event_bytes -= PayloadBytes(*event);
+    return event;
+  }
+
+  // Ready events are older than incoming events. Preserve terminal events.
+  static void LimitEvents(EventQueue& ready,
+                          EventQueue& incoming,
+                          int32_t max_events,
+                          size_t& event_bytes,
+                          int32_t& dropped) {
+    auto discard = [&event_bytes](EventQueue& queue) {
+      auto it = std::find_if(queue.begin(), queue.end(),
+                             [](const RefPtr<NetworkEvent>& event) {
+                               return event->type_ != NetworkEvent::Close &&
+                                      event->type_ != NetworkEvent::Error;
+                             });
+      if (it == queue.end())
+        return false;
+      event_bytes -= PayloadBytes(**it);
+      queue.erase(it);
+      return true;
+    };
+    const size_t limit = static_cast<size_t>(std::max(max_events, 1));
+    while (ready.size() + incoming.size() > limit ||
+           event_bytes > kMaxQueuedEventBytes) {
+      if (!discard(ready) && !discard(incoming))
+        break;
+      CountDropped(dropped);
+    }
+  }
+
   WebSocketImpl() = default;
+
+ private:
+  static size_t PayloadBytes(const NetworkEvent& event) {
+    if (event.type_ != NetworkEvent::Message)
+      return 0;
+    return sizeof(NetworkEvent) + sizeof(RefPtr<NetworkEvent>) +
+           event.data_.capacity();
+  }
 };
 
 class FetchImpl {
@@ -64,6 +140,10 @@ class FetchImpl {
   virtual void Abort() = 0;
 
  protected:
+  static constexpr size_t kMaxResponseBytes = 64 * 1024 * 1024;
+  static constexpr const char* kResponseBudgetError =
+      "the fetch response exceeded the size limit";
+
   FetchImpl() = default;
 };
 
@@ -86,10 +166,10 @@ class NetworkBackend {
       const std::vector<std::string>& protocols,
       int32_t timeout) = 0;
   virtual std::unique_ptr<FetchImpl> CreateFetchImpl(
-      const std::string& url,
-      const std::string& method,
-      const std::string& body,
-      const std::vector<std::string>& headers,
+      std::string url,
+      std::string method,
+      std::string body,
+      std::vector<std::string> headers,
       int32_t timeout) = 0;
 
   virtual void CloseAll() = 0;

@@ -88,10 +88,10 @@ const glm::vec2 kAutotileSrcRegular[48][4] = {
 }
 
 TilemapXPAbove::TilemapXPAbove(TilemapXP* parent,
-                               RefPtr<Viewport> viewport,
+                               RefPtr<Node> draw_parent,
                                const ZValue& z,
                                int32_t id)
-    : Node(viewport, z), parent_(parent), id_(id) {}
+    : Node(draw_parent, z), parent_(parent), id_(id) {}
 
 bool TilemapXPAbove::Prepare(DrawParam param) {
   return parent_ && parent_->HasAboveLayer(id_);
@@ -149,10 +149,6 @@ RefPtr<Bitmap> TilemapXP::GetAutotile(int32_t index) {
 }
 
 ATTR_DEF(TilemapXP, RefPtr<Viewport>, Viewport) {
-  if (value.has_value())
-    for (auto& it : aboves_)
-      it->Attr_Parent(*value);
-
   auto parent_value = Node::Attr_Parent(value);
   if (parent_value.has_value()) {
     auto parent = *parent_value;
@@ -161,6 +157,11 @@ ATTR_DEF(TilemapXP, RefPtr<Viewport>, Viewport) {
   } else {
     return std::nullopt;
   }
+}
+
+void TilemapXP::ParentChanged(const RefPtr<Node>& parent) {
+  for (const auto& layer : aboves_)
+    layer->Attr_Parent(parent);
 }
 
 ATTR_DEF(TilemapXP, bool, Visible) {
@@ -311,11 +312,10 @@ void TilemapXP::UpdateAboves() {
 
   aboves_.clear();
   aboves_.reserve(above_layers_count);
-  RefPtr<Viewport> viewport_ref =
-      viewport.has_value() ? viewport.value() : nullptr;
+  const auto draw_parent = *Node::Attr_Parent();
   for (int32_t i = 0; i < above_layers_count; ++i) {
     auto above_node =
-        MakeRefCounted<TilemapXPAbove>(this, viewport_ref, ZValue(), i);
+        MakeRefCounted<TilemapXPAbove>(this, draw_parent, ZValue(), i);
     aboves_.push_back(std::move(above_node));
   }
 }

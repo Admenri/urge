@@ -38,6 +38,7 @@ namespace binding {
 RB_DEF_TYPE_INHERIT(MeshRenderer3D, Node3D);
 
 RB_FUNC(MeshRenderer3D_initialize) {
+  CheckInitializer(self, kMeshRenderer3DDataType);
 
   urge::MeshRenderer3D* result = nullptr;
 
@@ -48,10 +49,7 @@ RB_FUNC(MeshRenderer3D_initialize) {
       result->AddRef();
   }
 
-  VALUE object = SetupSelfData(self, result);
-  if (result)
-    result->Release();
-  return object;
+  return AttachOwnedObject(self, result, kMeshRenderer3DDataType);
 }
 
 RB_FUNC(MeshRenderer3D_SetMaterial) {
@@ -89,10 +87,7 @@ RB_FUNC(MeshRenderer3D_GetMaterial) {
       result->AddRef();
   }
 
-  VALUE value = WrapObject(result, kMaterial3DDataType);
-  if (result)
-    result->Release();
-  return value;
+  return WrapOwnedObject(result, kMaterial3DDataType);
 }
 
 RB_FUNC(MeshRenderer3D_MaterialCount) {
@@ -118,9 +113,7 @@ RB_FUNC(MeshRenderer3D_BoundsCenter) {
     result = new std::vector<float>(self_obj->BoundsCenter());
   }
 
-  VALUE value = WrapVectorOf<float>(*result);
-  delete result;
-  return value;
+  return WrapOwnedVector(result);
 }
 
 RB_FUNC(MeshRenderer3D_BoundsRadius) {
@@ -133,9 +126,7 @@ RB_FUNC(MeshRenderer3D_BoundsRadius) {
     result = new std::vector<float>(self_obj->BoundsRadius());
   }
 
-  VALUE value = WrapVectorOf<float>(*result);
-  delete result;
-  return value;
+  return WrapOwnedVector(result);
 }
 
 RB_FUNC(MeshRenderer3D_SetInstanceMatrices) {

@@ -407,35 +407,32 @@ RB_FUNC(GPURenderPassEncoder_SetBlendConstant) {
 }
 
 RB_FUNC(GPURenderPassEncoder_InsertDebugMarker) {
-  auto* self_obj = GetSelfData<urge::GPURenderPassEncoder>(self);
+  (void)GetSelfData<urge::GPURenderPassEncoder>(self);
 
   CheckArgc(argc, 1);
   VALUE marker_label_val;
-  const char* marker_label_data;
-  size_t marker_label_size;
   ParseArgs(argc, argv, "o", &marker_label_val);
-  CheckString(marker_label_val, &marker_label_data, &marker_label_size);
+  marker_label_val = rb_obj_as_string(marker_label_val);
+  auto* self_obj = GetSelfData<urge::GPURenderPassEncoder>(self);
 
   {
-    self_obj->InsertDebugMarker(
-        std::string(marker_label_data, marker_label_size));
+    self_obj->InsertDebugMarker(CopyRubyString(marker_label_val));
   }
 
   return Qnil;
 }
 
 RB_FUNC(GPURenderPassEncoder_PushDebugGroup) {
-  auto* self_obj = GetSelfData<urge::GPURenderPassEncoder>(self);
+  (void)GetSelfData<urge::GPURenderPassEncoder>(self);
 
   CheckArgc(argc, 1);
   VALUE group_label_val;
-  const char* group_label_data;
-  size_t group_label_size;
   ParseArgs(argc, argv, "o", &group_label_val);
-  CheckString(group_label_val, &group_label_data, &group_label_size);
+  group_label_val = rb_obj_as_string(group_label_val);
+  auto* self_obj = GetSelfData<urge::GPURenderPassEncoder>(self);
 
   {
-    self_obj->PushDebugGroup(std::string(group_label_data, group_label_size));
+    self_obj->PushDebugGroup(CopyRubyString(group_label_val));
   }
 
   return Qnil;

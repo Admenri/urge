@@ -30,12 +30,13 @@ namespace binding {
 
 // --- GENERATED BEGIN ---
 // -------------------------------------------------------------------------
-// Node3D  (core/scene3d/node3d.h:37-104)
+// Node3D  (core/scene3d/node3d.h:40-107)
 // -------------------------------------------------------------------------
 
 RB_DEF_TYPE(Node3D);
 
 RB_FUNC(Node3D_initialize) {
+  CheckInitializer(self, kNode3DDataType);
 
   urge::Node3D* result = nullptr;
 
@@ -46,10 +47,7 @@ RB_FUNC(Node3D_initialize) {
       result->AddRef();
   }
 
-  VALUE object = SetupSelfData(self, result);
-  if (result)
-    result->Release();
-  return object;
+  return AttachOwnedObject(self, result, kNode3DDataType);
 }
 
 RB_FUNC(Node3D_GetParent) {
@@ -65,10 +63,7 @@ RB_FUNC(Node3D_GetParent) {
       result->AddRef();
   }
 
-  VALUE value = WrapObject(result, kNode3DDataType);
-  if (result)
-    result->Release();
-  return value;
+  return WrapOwnedObject(result, kNode3DDataType);
 }
 
 RB_FUNC(Node3D_SetParent) {
@@ -148,10 +143,7 @@ RB_FUNC(Node3D_ChildAt) {
       result->AddRef();
   }
 
-  VALUE value = WrapObject(result, kNode3DDataType);
-  if (result)
-    result->Release();
-  return value;
+  return WrapOwnedObject(result, kNode3DDataType);
 }
 
 RB_FUNC(Node3D_GetWorldMatrix) {
@@ -164,9 +156,7 @@ RB_FUNC(Node3D_GetWorldMatrix) {
     result = new std::vector<float>(self_obj->GetWorldMatrix());
   }
 
-  VALUE value = WrapVectorOf<float>(*result);
-  delete result;
-  return value;
+  return WrapOwnedVector(result);
 }
 
 // Attribute: position (MaybePtr<Vector3>)

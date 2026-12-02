@@ -1117,6 +1117,17 @@ class GPUQueue : public GPUObject {
   wgpu::Queue queue_;
 };
 
+namespace detail {
+
+template <typename Usage>
+constexpr uint32_t TransientAttachmentUsage() {
+  if constexpr (requires { Usage::TransientAttachment; })
+    return static_cast<uint32_t>(Usage::TransientAttachment);
+  return 0;
+}
+
+}  // namespace detail
+
 URGE_BINDING()
 class GPU : public Singleton<GPU> {
  public:
@@ -1152,7 +1163,7 @@ class GPU : public Singleton<GPU> {
     TextureCopyDst = static_cast<uint32_t>(wgpu::TextureUsage::CopyDst),
     TextureUsageNone = static_cast<uint32_t>(wgpu::TextureUsage::None),
     TextureTransientAttachment =
-        static_cast<uint32_t>(wgpu::TextureUsage::TransientAttachment),
+        detail::TransientAttachmentUsage<wgpu::TextureUsage>(),
   };
 
   URGE_BINDING()

@@ -89,33 +89,26 @@ RB_FUNC(GPUBuffer_Read) {
   {
     result = new std::string(self_obj->Read(exception_state, offset, size));
   }
-  if (exception_state.HadException()) {
+  if (exception_state.HadException())
     delete result;
-    result = nullptr;
-  }
   RaiseException(exception_state);
 
-  VALUE value = rb_enc_str_new(
-      result->data(), static_cast<long>(result->size()),
-      rb_ascii8bit_encoding());
-  delete result;
-  return value;
+  return WrapOwnedString(result, true);
 }
 
 RB_FUNC(GPUBuffer_Write) {
-  auto* self_obj = GetSelfData<urge::GPUBuffer>(self);
+  (void)GetSelfData<urge::GPUBuffer>(self);
 
   urge::ExceptionState exception_state;
   CheckArgc(argc, 2);
   uint64_t offset;
   VALUE data_val;
-  const char* data_data;
-  size_t data_size;
   ParseArgs(argc, argv, "po", &offset, &data_val);
-  CheckString(data_val, &data_data, &data_size);
+  data_val = rb_obj_as_string(data_val);
+  auto* self_obj = GetSelfData<urge::GPUBuffer>(self);
 
   {
-    self_obj->Write(exception_state, offset, std::string(data_data, data_size));
+    self_obj->Write(exception_state, offset, CopyRubyString(data_val));
   }
   RaiseException(exception_state);
 

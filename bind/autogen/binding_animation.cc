@@ -36,28 +36,24 @@ namespace binding {
 RB_DEF_TYPE_INHERIT(Animation, Disposable);
 
 RB_FUNC(Animation_initialize) {
+  CheckInitializer(self, kAnimationDataType);
   urge::ExceptionState exception_state;
   VALUE filename_val;
-  const char* filename_data;
-  size_t filename_size;
   ParseArgs(argc, argv, "o", &filename_val);
-  CheckString(filename_val, &filename_data, &filename_size);
+  filename_val = rb_obj_as_string(filename_val);
 
   urge::Animation* result = nullptr;
 
   {
     urge::RefPtr<urge::Animation> value = urge::MakeRefCounted<urge::Animation>(
-        exception_state, std::string(filename_data, filename_size));
+        exception_state, CopyRubyString(filename_val));
     result = exception_state.HadException() ? nullptr : value.get();
     if (result)
       result->AddRef();
   }
   RaiseException(exception_state);
 
-  VALUE object = SetupSelfData(self, result);
-  if (result)
-    result->Release();
-  return object;
+  return AttachOwnedObject(self, result, kAnimationDataType);
 }
 
 RB_FUNC(Animation_Width) {
@@ -137,11 +133,11 @@ RB_FUNC(Animation_Delays) {
   {
     result = new std::vector<int32_t>(self_obj->Delays(exception_state));
   }
+  if (exception_state.HadException())
+    delete result;
   RaiseException(exception_state);
 
-  VALUE value = WrapVectorOf<int32_t>(*result);
-  delete result;
-  return value;
+  return WrapOwnedVector(result);
 }
 
 RB_FUNC(Animation_Frame) {
@@ -160,12 +156,11 @@ RB_FUNC(Animation_Frame) {
     if (result)
       result->AddRef();
   }
+  if (exception_state.HadException() && result)
+    result->Release();
   RaiseException(exception_state);
 
-  VALUE value = WrapObject(result, kImageDataType);
-  if (result)
-    result->Release();
-  return value;
+  return WrapOwnedObject(result, kImageDataType);
 }
 
 void InitAnimationBindingAppend(VALUE klass);

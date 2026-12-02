@@ -44,6 +44,7 @@ namespace binding {
 RB_DEF_TYPE_INHERIT(World3D, Node);
 
 RB_FUNC(World3D_initialize) {
+  CheckInitializer(self, kWorld3DDataType);
   int x, y, width, height;
   ParseArgs(argc, argv, "iiii", &x, &y, &width, &height);
 
@@ -57,10 +58,7 @@ RB_FUNC(World3D_initialize) {
       result->AddRef();
   }
 
-  VALUE object = SetupSelfData(self, result);
-  if (result)
-    result->Release();
-  return object;
+  return AttachOwnedObject(self, result, kWorld3DDataType);
 }
 
 RB_FUNC(World3D_GetFormat) {
@@ -73,25 +71,20 @@ RB_FUNC(World3D_GetFormat) {
     result = new std::string(self_obj->GetFormat());
   }
 
-  VALUE value = rb_enc_str_new(
-      result->data(), static_cast<long>(result->size()),
-      rb_utf8_encoding());
-  delete result;
-  return value;
+  return WrapOwnedString(result, false);
 }
 
 RB_FUNC(World3D_SetFormat) {
-  auto* self_obj = GetSelfData<urge::World3D>(self);
+  (void)GetSelfData<urge::World3D>(self);
 
   CheckArgc(argc, 1);
   VALUE value_val;
-  const char* value_data;
-  size_t value_size;
   ParseArgs(argc, argv, "o", &value_val);
-  CheckString(value_val, &value_data, &value_size);
+  value_val = rb_obj_as_string(value_val);
+  auto* self_obj = GetSelfData<urge::World3D>(self);
 
   {
-    self_obj->SetFormat(std::string(value_data, value_size));
+    self_obj->SetFormat(CopyRubyString(value_val));
   }
 
   return Qnil;
@@ -110,10 +103,7 @@ RB_FUNC(World3D_GetTarget) {
       result->AddRef();
   }
 
-  VALUE value = WrapObject(result, kRenderTarget3DDataType);
-  if (result)
-    result->Release();
-  return value;
+  return WrapOwnedObject(result, kRenderTarget3DDataType);
 }
 
 RB_FUNC(World3D_GetContext) {
@@ -129,10 +119,7 @@ RB_FUNC(World3D_GetContext) {
       result->AddRef();
   }
 
-  VALUE value = WrapObject(result, kRenderContext3DDataType);
-  if (result)
-    result->Release();
-  return value;
+  return WrapOwnedObject(result, kRenderContext3DDataType);
 }
 
 // Attribute: x (int32_t)

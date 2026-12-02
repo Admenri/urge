@@ -37,6 +37,7 @@ namespace binding {
 RB_DEF_TYPE(Animation3D);
 
 RB_FUNC(Animation3D_initialize) {
+  CheckInitializer(self, kAnimation3DDataType);
 
   urge::Animation3D* result = nullptr;
 
@@ -47,10 +48,7 @@ RB_FUNC(Animation3D_initialize) {
       result->AddRef();
   }
 
-  VALUE object = SetupSelfData(self, result);
-  if (result)
-    result->Release();
-  return object;
+  return AttachOwnedObject(self, result, kAnimation3DDataType);
 }
 
 RB_FUNC(Animation3D_AddTrack) {
@@ -76,20 +74,19 @@ RB_FUNC(Animation3D_AddTrack) {
 }
 
 RB_FUNC(Animation3D_AddEvent) {
-  auto* self_obj = GetSelfData<urge::Animation3D>(self);
+  (void)GetSelfData<urge::Animation3D>(self);
 
   urge::ExceptionState exception_state;
   CheckArgc(argc, 2);
   double time;
   VALUE name_val;
-  const char* name_data;
-  size_t name_size;
   ParseArgs(argc, argv, "fo", &time, &name_val);
-  CheckString(name_val, &name_data, &name_size);
+  name_val = rb_obj_as_string(name_val);
+  auto* self_obj = GetSelfData<urge::Animation3D>(self);
 
   {
     self_obj->AddEvent(exception_state, static_cast<float>(time),
-        std::string(name_data, name_size));
+        CopyRubyString(name_val));
   }
   RaiseException(exception_state);
 
@@ -122,11 +119,7 @@ RB_FUNC(Animation3D_EventName) {
     result = new std::string(self_obj->EventName(index));
   }
 
-  VALUE value = rb_enc_str_new(
-      result->data(), static_cast<long>(result->size()),
-      rb_utf8_encoding());
-  delete result;
-  return value;
+  return WrapOwnedString(result, false);
 }
 
 RB_FUNC(Animation3D_EventTime) {

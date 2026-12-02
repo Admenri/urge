@@ -34,36 +34,32 @@ namespace binding {
 
 // --- GENERATED BEGIN ---
 // -------------------------------------------------------------------------
-// Bitmap  (core/canvas/bitmap.h:45-162)
+// Bitmap  (core/canvas/bitmap.h:46-163)
 // -------------------------------------------------------------------------
 
 RB_DEF_TYPE_INHERIT(Bitmap, Disposable);
 
 RB_FUNC(Bitmap_initialize) {
+  CheckInitializer(self, kBitmapDataType);
   if (argc == 1) {
     // initialize(filename)
     urge::ExceptionState exception_state;
     VALUE filename_val;
-    const char* filename_data;
-    size_t filename_size;
     ParseArgs(argc, argv, "o", &filename_val);
-    CheckString(filename_val, &filename_data, &filename_size);
+    filename_val = rb_obj_as_string(filename_val);
 
     urge::Bitmap* result = nullptr;
 
     {
       urge::RefPtr<urge::Bitmap> value = urge::MakeRefCounted<urge::Bitmap>(
-          exception_state, std::string(filename_data, filename_size));
+          exception_state, CopyRubyString(filename_val));
       result = exception_state.HadException() ? nullptr : value.get();
       if (result)
         result->AddRef();
     }
     RaiseException(exception_state);
 
-    VALUE object = SetupSelfData(self, result);
-    if (result)
-      result->Release();
-    return object;
+    return AttachOwnedObject(self, result, kBitmapDataType);
   } else if (argc == 2) {
     // initialize(width, height)
     urge::ExceptionState exception_state;
@@ -81,16 +77,14 @@ RB_FUNC(Bitmap_initialize) {
     }
     RaiseException(exception_state);
 
-    VALUE object = SetupSelfData(self, result);
-    if (result)
-      result->Release();
-    return object;
+    return AttachOwnedObject(self, result, kBitmapDataType);
   } else {
     ArgcError(argc);
   }
 }
 
 RB_FUNC(Bitmap_initialize_copy) {
+  CheckInitializer(self, kBitmapDataType);
   urge::ExceptionState exception_state;
   VALUE other_val = Qnil;
   CheckArgc(argc, 1);
@@ -108,10 +102,7 @@ RB_FUNC(Bitmap_initialize_copy) {
   }
   RaiseException(exception_state);
 
-  VALUE object = SetupSelfData(self, result);
-  if (result)
-    result->Release();
-  return object;
+  return AttachOwnedObject(self, result, kBitmapDataType);
 }
 
 RB_FUNC(Bitmap_Width) {
@@ -153,10 +144,7 @@ RB_FUNC(Bitmap_GetRect) {
       result->AddRef();
   }
 
-  VALUE value = WrapObject(result, kRectDataType);
-  if (result)
-    result->Release();
-  return value;
+  return WrapOwnedObject(result, kRectDataType);
 }
 
 RB_FUNC(Bitmap_Blt) {
@@ -381,7 +369,7 @@ RB_FUNC(Bitmap_FillRect) {
 }
 
 RB_FUNC(Bitmap_GradientFillRect) {
-  auto* self_obj = GetSelfData<urge::Bitmap>(self);
+  (void)GetSelfData<urge::Bitmap>(self);
 
   if (argc == 3) {
     // gradient_fill_rect(rect, color1, color2)
@@ -394,6 +382,7 @@ RB_FUNC(Bitmap_GradientFillRect) {
     rect = CheckObject<urge::Rect>(rect_val, kRectDataType);
     color1 = CheckObject<urge::Color>(color1_val, kColorDataType);
     color2 = CheckObject<urge::Color>(color2_val, kColorDataType);
+    auto* self_obj = GetSelfData<urge::Bitmap>(self);
 
     {
       self_obj->GradientFillRect(exception_state, rect, color1, color2);
@@ -414,6 +403,7 @@ RB_FUNC(Bitmap_GradientFillRect) {
     rect = CheckObject<urge::Rect>(rect_val, kRectDataType);
     color1 = CheckObject<urge::Color>(color1_val, kColorDataType);
     color2 = CheckObject<urge::Color>(color2_val, kColorDataType);
+    auto* self_obj = GetSelfData<urge::Bitmap>(self);
 
     {
       self_obj->GradientFillRect(exception_state, rect, color1, color2,
@@ -433,6 +423,7 @@ RB_FUNC(Bitmap_GradientFillRect) {
         &color2_val);
     color1 = CheckObject<urge::Color>(color1_val, kColorDataType);
     color2 = CheckObject<urge::Color>(color2_val, kColorDataType);
+    auto* self_obj = GetSelfData<urge::Bitmap>(self);
 
     {
       self_obj->GradientFillRect(exception_state, x, y, width, height, color1,
@@ -453,6 +444,7 @@ RB_FUNC(Bitmap_GradientFillRect) {
         &color2_val, &vertical);
     color1 = CheckObject<urge::Color>(color1_val, kColorDataType);
     color2 = CheckObject<urge::Color>(color2_val, kColorDataType);
+    auto* self_obj = GetSelfData<urge::Bitmap>(self);
 
     {
       self_obj->GradientFillRect(exception_state, x, y, width, height, color1,
@@ -530,12 +522,11 @@ RB_FUNC(Bitmap_GetPixel) {
     if (result)
       result->AddRef();
   }
+  if (exception_state.HadException() && result)
+    result->Release();
   RaiseException(exception_state);
 
-  VALUE value = WrapObject(result, kColorDataType);
-  if (result)
-    result->Release();
-  return value;
+  return WrapOwnedObject(result, kColorDataType);
 }
 
 RB_FUNC(Bitmap_SetPixel) {
@@ -604,22 +595,21 @@ RB_FUNC(Bitmap_RadialBlur) {
 }
 
 RB_FUNC(Bitmap_DrawText) {
-  auto* self_obj = GetSelfData<urge::Bitmap>(self);
+  (void)GetSelfData<urge::Bitmap>(self);
 
   if (argc == 2) {
     // draw_text(rect, str)
     urge::ExceptionState exception_state;
     VALUE rect_val, str_val;
     urge::Rect* rect;
-    const char* str_data;
-    size_t str_size;
     ParseArgs(argc, argv, "oo", &rect_val, &str_val);
+    (void)CheckObject<urge::Rect>(rect_val, kRectDataType);
+    str_val = rb_obj_as_string(str_val);
+    auto* self_obj = GetSelfData<urge::Bitmap>(self);
     rect = CheckObject<urge::Rect>(rect_val, kRectDataType);
-    CheckString(str_val, &str_data, &str_size);
 
     {
-      self_obj->DrawText(exception_state, rect,
-          std::string(str_data, str_size));
+      self_obj->DrawText(exception_state, rect, CopyRubyString(str_val));
     }
     RaiseException(exception_state);
 
@@ -629,16 +619,15 @@ RB_FUNC(Bitmap_DrawText) {
     urge::ExceptionState exception_state;
     VALUE rect_val, str_val;
     urge::Rect* rect;
-    const char* str_data;
-    size_t str_size;
     int align;
     ParseArgs(argc, argv, "ooi", &rect_val, &str_val, &align);
+    (void)CheckObject<urge::Rect>(rect_val, kRectDataType);
+    str_val = rb_obj_as_string(str_val);
+    auto* self_obj = GetSelfData<urge::Bitmap>(self);
     rect = CheckObject<urge::Rect>(rect_val, kRectDataType);
-    CheckString(str_val, &str_data, &str_size);
 
     {
-      self_obj->DrawText(exception_state, rect, std::string(str_data, str_size),
-          align);
+      self_obj->DrawText(exception_state, rect, CopyRubyString(str_val), align);
     }
     RaiseException(exception_state);
 
@@ -648,14 +637,13 @@ RB_FUNC(Bitmap_DrawText) {
     urge::ExceptionState exception_state;
     int x, y, width, height;
     VALUE str_val;
-    const char* str_data;
-    size_t str_size;
     ParseArgs(argc, argv, "iiiio", &x, &y, &width, &height, &str_val);
-    CheckString(str_val, &str_data, &str_size);
+    str_val = rb_obj_as_string(str_val);
+    auto* self_obj = GetSelfData<urge::Bitmap>(self);
 
     {
       self_obj->DrawText(exception_state, x, y, width, height,
-          std::string(str_data, str_size));
+          CopyRubyString(str_val));
     }
     RaiseException(exception_state);
 
@@ -665,14 +653,13 @@ RB_FUNC(Bitmap_DrawText) {
     urge::ExceptionState exception_state;
     int x, y, width, height, align;
     VALUE str_val;
-    const char* str_data;
-    size_t str_size;
     ParseArgs(argc, argv, "iiiioi", &x, &y, &width, &height, &str_val, &align);
-    CheckString(str_val, &str_data, &str_size);
+    str_val = rb_obj_as_string(str_val);
+    auto* self_obj = GetSelfData<urge::Bitmap>(self);
 
     {
       self_obj->DrawText(exception_state, x, y, width, height,
-          std::string(str_data, str_size), align);
+          CopyRubyString(str_val), align);
     }
     RaiseException(exception_state);
 
@@ -683,31 +670,28 @@ RB_FUNC(Bitmap_DrawText) {
 }
 
 RB_FUNC(Bitmap_TextSize) {
-  auto* self_obj = GetSelfData<urge::Bitmap>(self);
-
   urge::ExceptionState exception_state;
   CheckArgc(argc, 1);
+  (void)GetSelfData<urge::Bitmap>(self);
   VALUE str_val;
-  const char* str_data;
-  size_t str_size;
   ParseArgs(argc, argv, "o", &str_val);
-  CheckString(str_val, &str_data, &str_size);
+  str_val = rb_obj_as_string(str_val);
+  auto* self_obj = GetSelfData<urge::Bitmap>(self);
 
   urge::Rect* result = nullptr;
 
   {
     urge::RefPtr<urge::Rect> value = self_obj->TextSize(exception_state,
-        std::string(str_data, str_size));
+        CopyRubyString(str_val));
     result = value.get();
     if (result)
       result->AddRef();
   }
+  if (exception_state.HadException() && result)
+    result->Release();
   RaiseException(exception_state);
 
-  VALUE value = WrapObject(result, kRectDataType);
-  if (result)
-    result->Release();
-  return value;
+  return WrapOwnedObject(result, kRectDataType);
 }
 
 RB_FUNC(Bitmap_GetTextureView) {
@@ -723,10 +707,7 @@ RB_FUNC(Bitmap_GetTextureView) {
       result->AddRef();
   }
 
-  VALUE value = WrapObject(result, kGPUTextureViewDataType);
-  if (result)
-    result->Release();
-  return value;
+  return WrapOwnedObject(result, kGPUTextureViewDataType);
 }
 
 RB_FUNC(Bitmap_GetTexture) {
@@ -742,10 +723,7 @@ RB_FUNC(Bitmap_GetTexture) {
       result->AddRef();
   }
 
-  VALUE value = WrapObject(result, kGPUTextureDataType);
-  if (result)
-    result->Release();
-  return value;
+  return WrapOwnedObject(result, kGPUTextureDataType);
 }
 
 RB_FUNC(Bitmap_GetDepthStencilView) {
@@ -761,10 +739,7 @@ RB_FUNC(Bitmap_GetDepthStencilView) {
       result->AddRef();
   }
 
-  VALUE value = WrapObject(result, kGPUTextureViewDataType);
-  if (result)
-    result->Release();
-  return value;
+  return WrapOwnedObject(result, kGPUTextureViewDataType);
 }
 
 RB_FUNC(Bitmap_ToImage) {
@@ -781,12 +756,11 @@ RB_FUNC(Bitmap_ToImage) {
     if (result)
       result->AddRef();
   }
+  if (exception_state.HadException() && result)
+    result->Release();
   RaiseException(exception_state);
 
-  VALUE value = WrapObject(result, kImageDataType);
-  if (result)
-    result->Release();
-  return value;
+  return WrapOwnedObject(result, kImageDataType);
 }
 
 RB_FUNC(Bitmap_UpdateWithImage) {
@@ -824,12 +798,11 @@ RB_FUNC(Bitmap_FromImage) {
     if (result)
       result->AddRef();
   }
+  if (exception_state.HadException() && result)
+    result->Release();
   RaiseException(exception_state);
 
-  VALUE value = WrapObject(result, kBitmapDataType);
-  if (result)
-    result->Release();
-  return value;
+  return WrapOwnedObject(result, kBitmapDataType);
 }
 
 // Attribute: font (RefPtr<Font>)

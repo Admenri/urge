@@ -32,112 +32,84 @@ namespace binding {
 RB_DEF_TYPE(Fetch);
 
 RB_FUNC(Fetch_initialize) {
+  CheckInitializer(self, kFetchDataType);
   if (argc == 1) {
     // initialize(url)
     VALUE url_val;
-    const char* url_data;
-    size_t url_size;
     ParseArgs(argc, argv, "o", &url_val);
-    CheckString(url_val, &url_data, &url_size);
+    url_val = rb_obj_as_string(url_val);
 
     urge::Fetch* result = nullptr;
 
     {
       urge::RefPtr<urge::Fetch> value = urge::MakeRefCounted<urge::Fetch>(
-          std::string(url_data, url_size));
+          CopyRubyString(url_val));
       result = value.get();
       if (result)
         result->AddRef();
     }
 
-    VALUE object = SetupSelfData(self, result);
-    if (result)
-      result->Release();
-    return object;
+    return AttachOwnedObject(self, result, kFetchDataType);
   } else if (argc == 2) {
     // initialize(url, method)
     VALUE url_val, method_val;
-    const char* url_data;
-    size_t url_size, method_size;
-    const char* method_data;
     ParseArgs(argc, argv, "oo", &url_val, &method_val);
-    CheckString(url_val, &url_data, &url_size);
-    CheckString(method_val, &method_data, &method_size);
+    url_val = rb_obj_as_string(url_val);
+    method_val = rb_obj_as_string(method_val);
 
     urge::Fetch* result = nullptr;
 
     {
       urge::RefPtr<urge::Fetch> value = urge::MakeRefCounted<urge::Fetch>(
-          std::string(url_data, url_size),
-          std::string(method_data, method_size));
+          CopyRubyString(url_val), CopyRubyString(method_val));
       result = value.get();
       if (result)
         result->AddRef();
     }
 
-    VALUE object = SetupSelfData(self, result);
-    if (result)
-      result->Release();
-    return object;
+    return AttachOwnedObject(self, result, kFetchDataType);
   } else if (argc == 3) {
     // initialize(url, method, body)
     VALUE url_val, method_val, body_val;
-    const char* url_data;
-    size_t url_size, method_size, body_size;
-    const char* method_data;
-    const char* body_data;
     ParseArgs(argc, argv, "ooo", &url_val, &method_val, &body_val);
-    CheckString(url_val, &url_data, &url_size);
-    CheckString(method_val, &method_data, &method_size);
-    CheckString(body_val, &body_data, &body_size);
+    url_val = rb_obj_as_string(url_val);
+    method_val = rb_obj_as_string(method_val);
+    body_val = rb_obj_as_string(body_val);
 
     urge::Fetch* result = nullptr;
 
     {
       urge::RefPtr<urge::Fetch> value = urge::MakeRefCounted<urge::Fetch>(
-          std::string(url_data, url_size),
-          std::string(method_data, method_size),
-          std::string(body_data, body_size));
+          CopyRubyString(url_val), CopyRubyString(method_val),
+          CopyRubyString(body_val));
       result = value.get();
       if (result)
         result->AddRef();
     }
 
-    VALUE object = SetupSelfData(self, result);
-    if (result)
-      result->Release();
-    return object;
+    return AttachOwnedObject(self, result, kFetchDataType);
   } else if (argc == 4) {
     // initialize(url, method, body, headers)
     VALUE url_val, method_val, body_val, headers_val;
-    const char* url_data;
-    size_t url_size, method_size, body_size;
-    const char* method_data;
-    const char* body_data;
     ParseArgs(argc, argv, "oooo", &url_val, &method_val, &body_val,
         &headers_val);
-    CheckString(url_val, &url_data, &url_size);
-    CheckString(method_val, &method_data, &method_size);
-    CheckString(body_val, &body_data, &body_size);
+    url_val = rb_obj_as_string(url_val);
+    method_val = rb_obj_as_string(method_val);
+    body_val = rb_obj_as_string(body_val);
     CheckVectorOf<std::string>(headers_val);
 
     urge::Fetch* result = nullptr;
 
     {
       urge::RefPtr<urge::Fetch> value = urge::MakeRefCounted<urge::Fetch>(
-          std::string(url_data, url_size),
-          std::string(method_data, method_size),
-          std::string(body_data, body_size),
-          TakeVectorOf<std::string>(headers_val));
+          CopyRubyString(url_val), CopyRubyString(method_val),
+          CopyRubyString(body_val), TakeVectorOf<std::string>(headers_val));
       result = value.get();
       if (result)
         result->AddRef();
     }
 
-    VALUE object = SetupSelfData(self, result);
-    if (result)
-      result->Release();
-    return object;
+    return AttachOwnedObject(self, result, kFetchDataType);
   } else {
     ArgcError(argc);
   }
@@ -214,11 +186,7 @@ RB_FUNC(Fetch_GetStatusText) {
     result = new std::string(self_obj->GetStatusText());
   }
 
-  VALUE value = rb_enc_str_new(
-      result->data(), static_cast<long>(result->size()),
-      rb_utf8_encoding());
-  delete result;
-  return value;
+  return WrapOwnedString(result, false);
 }
 
 RB_FUNC(Fetch_GetBody) {
@@ -231,11 +199,7 @@ RB_FUNC(Fetch_GetBody) {
     result = new std::string(self_obj->GetBody());
   }
 
-  VALUE value = rb_enc_str_new(
-      result->data(), static_cast<long>(result->size()),
-      rb_ascii8bit_encoding());
-  delete result;
-  return value;
+  return WrapOwnedString(result, true);
 }
 
 RB_FUNC(Fetch_GetError) {
@@ -248,11 +212,7 @@ RB_FUNC(Fetch_GetError) {
     result = new std::string(self_obj->GetError());
   }
 
-  VALUE value = rb_enc_str_new(
-      result->data(), static_cast<long>(result->size()),
-      rb_utf8_encoding());
-  delete result;
-  return value;
+  return WrapOwnedString(result, false);
 }
 
 RB_FUNC(Fetch_GetProgress) {
@@ -269,27 +229,21 @@ RB_FUNC(Fetch_GetProgress) {
 }
 
 RB_FUNC(Fetch_GetHeader) {
-  auto* self_obj = GetSelfData<urge::Fetch>(self);
+  (void)GetSelfData<urge::Fetch>(self);
 
   CheckArgc(argc, 1);
   VALUE name_val;
-  const char* name_data;
-  size_t name_size;
   ParseArgs(argc, argv, "o", &name_val);
-  CheckString(name_val, &name_data, &name_size);
+  name_val = rb_obj_as_string(name_val);
+  auto* self_obj = GetSelfData<urge::Fetch>(self);
 
   std::string* result = nullptr;
 
   {
-    result = new std::string(
-        self_obj->GetHeader(std::string(name_data, name_size)));
+    result = new std::string(self_obj->GetHeader(CopyRubyString(name_val)));
   }
 
-  VALUE value = rb_enc_str_new(
-      result->data(), static_cast<long>(result->size()),
-      rb_utf8_encoding());
-  delete result;
-  return value;
+  return WrapOwnedString(result, false);
 }
 
 RB_FUNC(Fetch_GetHeaders) {
@@ -302,9 +256,7 @@ RB_FUNC(Fetch_GetHeaders) {
     result = new std::vector<std::string>(self_obj->GetHeaders());
   }
 
-  VALUE value = WrapVectorOf<std::string>(*result);
-  delete result;
-  return value;
+  return WrapOwnedVector(result);
 }
 
 void InitFetchBindingAppend(VALUE klass);

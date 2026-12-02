@@ -28,6 +28,7 @@
 #include <memory>
 #include <span>
 #include <string>
+#include <utility>
 
 #include "SDL3/SDL_events.h"
 #include "SDL3/SDL_hints.h"
@@ -242,6 +243,8 @@ Graphics::~Graphics() {
 void Graphics::Update(URGE_EXCEPT) {
 #if defined(URGE_RUNNER_POLL)
   WaitInBackground(exception_state);
+  if (exception_state.HadException())
+    return;
 #endif
 
   const uint64_t frame_begin = SDL_GetPerformanceCounter();
@@ -255,6 +258,8 @@ void Graphics::Update(URGE_EXCEPT) {
 
   const double bitmap_before_update = stats.current.bitmap_total_ms();
 
+  BitmapQueue::Get().Flush();
+
   profiler_->BeginRecord(Profiler::kRender);
   if (!frozen_)
     root_->Render(screen_, Color::Black());
@@ -267,7 +272,7 @@ void Graphics::Update(URGE_EXCEPT) {
     frame_callback_();
 
   const uint64_t pace_begin = SDL_GetPerformanceCounter();
-  if (present_callback_)
+  if (present_callback_ && !exception_state.HadException())
     present_callback_();
   const double delay_ms =
       TicksToMilliseconds(SDL_GetPerformanceCounter() - pace_begin) +
@@ -373,6 +378,8 @@ void Graphics::TransitionBitmap(URGE_EXCEPT,
                                 RefPtr<Bitmap> bitmap,
                                 int32_t vague) {
   if (!frozen_)
+    return;
+  if (duration > 0 && bitmap && !bitmap->Guard(exception_state))
     return;
 
   brightness_ = 255;
@@ -537,12 +544,22 @@ bool Graphics::UpdateBackgroundState() {
   return background_paused_;
 }
 
+bool Graphics::ProcessBackgroundEvents() {
+  ExceptionState exception_state;
+  ProcessEvents(exception_state, false);
+  if (exception_state.type() == ExceptionState::kExitError)
+    quit_pending_ = true;
+  return quit_pending_;
+}
+
 void Graphics::WaitInBackground(URGE_EXCEPT) {
   if (!UpdateBackgroundState())
     return;
 
   while (UpdateBackgroundState()) {
     ProcessEvents(exception_state);
+    if (exception_state.HadException())
+      return;
     SDL_Delay(10);
   }
 }
@@ -637,7 +654,14 @@ ATTR_DEF(Graphics, bool, VSync) {
 }
 
 void Graphics::PushEvent(const SDL_Event& event) {
-  pending_events_.push_back(event);
+  // SDL owns text payloads until the next event pump. Keep a copy across
+  // host ticks, and use its address only while processing this record.
+  const char* text = nullptr;
+  if (event.type == SDL_EVENT_TEXT_INPUT)
+    text = event.text.text;
+  else if (event.type == SDL_EVENT_TEXT_EDITING)
+    text = event.edit.text;
+  pending_events_.push_back({event, text ? text : ""});
 }
 
 #if !defined(OS_EMSCRIPTEN)
@@ -670,30 +694,58 @@ bool Graphics::HandleFullscreenShortcut(const SDL_Event& event) {
 }
 #endif
 
-void Graphics::ProcessEvents(URGE_EXCEPT) {
+void Graphics::ProcessEvents(URGE_EXCEPT, bool allow_game_input) {
   auto& imgui = ImGuiManager::Get();
 
 #if defined(URGE_RUNNER_POLL)
   SDL_Event polled;
   while (SDL_PollEvent(&polled))
-    pending_events_.push_back(polled);
+    PushEvent(polled);
 #endif
 
-  bool quit = false;
-  for (SDL_Event& event : pending_events_) {
+  bool quit = std::exchange(quit_pending_, false);
+  const size_t count = pending_events_.size();
+  for (size_t i = 0; i < count; ++i) {
+    auto pending = std::move(pending_events_.front());
+    pending_events_.pop_front();
+    auto& event = pending.event;
+    if (event.type == SDL_EVENT_TEXT_INPUT)
+      event.text.text = pending.text.c_str();
+    else if (event.type == SDL_EVENT_TEXT_EDITING)
+      event.edit.text = pending.text.c_str();
 #if !defined(OS_EMSCRIPTEN)
-    if (HandleFullscreenShortcut(event))
+    if ((allow_game_input || event.type == SDL_EVENT_KEY_UP) &&
+        HandleFullscreenShortcut(event))
       continue;
 #endif
-    imgui.ProcessEvent(event);
+    const bool focus_lost = event.type == SDL_EVENT_WINDOW_FOCUS_LOST;
+    const bool mouse_released = event.type == SDL_EVENT_MOUSE_BUTTON_UP;
+    const bool key_released = event.type == SDL_EVENT_KEY_UP;
+    // No ImGui frame runs while paused. Keep window/device state and
+    // releases without queueing motion, text, or presses for an unseen frame.
+    if (background_paused_ && key_released) {
+      SDL_Event release = event;
+      release.key.mod = SDL_KMOD_NONE;
+      imgui.ProcessEvent(release);
+    } else if (!background_paused_ || mouse_released ||
+               (event.type >= SDL_EVENT_WINDOW_FIRST &&
+                event.type <= SDL_EVENT_WINDOW_LAST) ||
+               (event.type >= SDL_EVENT_DISPLAY_FIRST &&
+                event.type <= SDL_EVENT_DISPLAY_LAST) ||
+               event.type == SDL_EVENT_GAMEPAD_ADDED ||
+               event.type == SDL_EVENT_GAMEPAD_REMOVED) {
+      imgui.ProcessEvent(event);
+    }
 
     Input::Get().ProcessGamepadEvents(&event);
 
-    if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST ||
-        event.type == SDL_EVENT_DID_ENTER_BACKGROUND)
+    if (focus_lost || event.type == SDL_EVENT_DID_ENTER_BACKGROUND)
       Touch::Get().CancelAll();
 
-    if (!imgui.WantsGameInputBlocked()) {
+    // SDL can synthesize key releases before reporting focus loss. Apply
+    // release and focus cleanup even though the game is no longer updating.
+    const bool clear_game_input = focus_lost || mouse_released || key_released;
+    if (allow_game_input ? !imgui.WantsGameInputBlocked() : clear_game_input) {
       Input::Get().ProcessEvents(exception_state, &event);
       Mouse::Get().ProcessEvents(exception_state, &event);
       Touch::Get().ProcessEvents(exception_state, &event);
@@ -710,7 +762,6 @@ void Graphics::ProcessEvents(URGE_EXCEPT) {
     else if (event.type == SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED)
       present_.configured = false;
   }
-  pending_events_.clear();
 
   Input::Get().SetBlocked(imgui.WantsGameInputBlocked());
 
