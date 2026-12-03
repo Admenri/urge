@@ -39,6 +39,8 @@ class ExceptionState final {
     kIOError,
     kExitError,
     kResetError,
+    kStreamError,
+    kInvalidArgument,
   };
 
   static constexpr std::size_t kMessageCapacity = 512;

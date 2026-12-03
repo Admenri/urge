@@ -338,6 +338,22 @@ const std::vector<ConfigField>& Fields() {
        [](const Config& config) {
          return std::to_string(config.xp() ? 480 : 416);
        }},
+      {"Display", "Orientation", ConfigPersist::kOnChange,
+       [](const Config& config) {
+         return std::string(
+             ScreenOrientationName(config.display.orientation));
+       },
+       [](Config& config, const std::string& value) {
+         const auto orientation = ParseScreenOrientation(value);
+         if (!orientation && !value.empty())
+           LOGGER_WARN(
+               "[Display] Orientation='{}' is not auto/landscape/portrait; "
+               "using auto",
+               value);
+         config.display.orientation =
+             orientation.value_or(ScreenOrientation::kAuto);
+       },
+       nullptr, nullptr},
       {"Display", "VSync", ConfigPersist::kOnChange,
        [](const Config& config) { return BooleanText(config.display.vsync); },
        [](Config& config, const std::string& value) {

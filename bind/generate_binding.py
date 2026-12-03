@@ -387,6 +387,13 @@ HANDWRITTEN_SEED = {
 # Statements appended to the generated Init*Binding() body.
 EXTRA_INIT_CALLS = {
     "Gamepad": ['DefineClassMethod(klass, "available_devices", Gamepad_available_devices);'],
+    # The native allocator still serves factory results; Ruby cannot make an
+    # uninitialized wrapper or copy an open handle.
+    "IOStream": [
+        'rb_undef_method(rb_singleton_class(klass), "new");',
+        'rb_undef_method(rb_singleton_class(klass), "allocate");',
+        'rb_undef_method(klass, "initialize_copy");',
+    ],
     "Video": ["DefineVideoPlayerInfo(klass);"],
 }
 

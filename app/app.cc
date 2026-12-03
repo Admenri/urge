@@ -301,7 +301,8 @@ bool Initialize(AppState& state,
   /* Before anything else, because a game that dies while the engine is coming
      up -- a driver that refuses the adapter, a font directory that is not
      there -- is exactly the kind of crash with no log line in front of it. */
-  platform::crash::Install();
+  if (platform::crash::Install())
+    binding::BindingMain::UseNativeCrashHandler();
   if (!platform::win32::InitializeStandardStreams()) {
     exception_state.Throw(urge::ExceptionState::kIOError,
                           "Cannot initialize Windows standard streams");

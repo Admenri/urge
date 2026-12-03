@@ -150,6 +150,7 @@ CLASS_ORDER = [
     "WindowXP",
     "Effect",
     "AudioStream",
+    "IOStream",
     "Video",
     "NetworkEvent",
     "WebSocket",

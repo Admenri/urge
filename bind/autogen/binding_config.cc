@@ -26,7 +26,7 @@ namespace binding {
 
 // --- GENERATED BEGIN ---
 // -------------------------------------------------------------------------
-// Config  (core/system/config.h:43-52)
+// Config  (core/system/config.h:44-53)
 // -------------------------------------------------------------------------
 
 RB_FUNC(Config_GetValue) {

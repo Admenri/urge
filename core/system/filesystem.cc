@@ -22,6 +22,8 @@
 
 #include "core/system/filesystem.h"
 
+#include <limits>
+
 #include "SDL3/SDL_error.h"
 #include "SDL3/SDL_system.h"
 #include "physfs.h"
@@ -150,59 +152,81 @@ void AppendAsyncDir(const std::string& dir, std::vector<std::string>& files) {
 }
 #endif
 
+bool SetPhysFSError() {
+  return SDL_SetError("%s", PHYSFS_getErrorByCode(PHYSFS_getLastErrorCode()));
+}
+
 SDL_IOStream* WrapperRWops(PHYSFS_File* handle) {
-  auto PHYS_RWopsSize = [](void* userdata) -> Sint64 {
-    auto* f = static_cast<PHYSFS_File*>(userdata);
-    return PHYSFS_fileLength(f);
-  };
-
-  auto PHYS_RWopsSeek = [](void* userdata, int64_t offset,
-                           SDL_IOWhence whence) -> Sint64 {
-    auto* f = static_cast<PHYSFS_File*>(userdata);
-    int64_t base = 0;
-    switch (whence) {
-      default:
-      case SDL_IO_SEEK_SET:
-        base = 0;
-        break;
-      case SDL_IO_SEEK_CUR:
-        base = PHYSFS_tell(f);
-        break;
-      case SDL_IO_SEEK_END:
-        base = PHYSFS_fileLength(f);
-        break;
-    }
-    int result = PHYSFS_seek(f, base + offset);
-    return (result != 0) ? PHYSFS_tell(f) : -1;
-  };
-
-  auto PHYS_RWopsRead = [](void* userdata, void* buffer, size_t size,
-                           SDL_IOStatus* status) -> size_t {
-    auto* f = static_cast<PHYSFS_File*>(userdata);
-    PHYSFS_sint64 result = PHYSFS_readBytes(f, buffer, size);
-    return (result != -1) ? result : 0;
-  };
-
-  auto PHYS_RWopsWrite = [](void* userdata, const void* buffer, size_t size,
-                            SDL_IOStatus* status) -> size_t {
-    PHYSFS_File* f = static_cast<PHYSFS_File*>(userdata);
-    PHYSFS_sint64 result = PHYSFS_writeBytes(f, buffer, size);
-    return (result != -1) ? result : 0;
-  };
-
-  auto PHYS_RWopsClose = [](void* userdata) -> bool {
-    PHYSFS_File* f = static_cast<PHYSFS_File*>(userdata);
-    int result = PHYSFS_close(f);
-    return result != 0;
-  };
-
   SDL_IOStreamInterface iface;
   SDL_INIT_INTERFACE(&iface);
-  iface.size = PHYS_RWopsSize;
-  iface.seek = PHYS_RWopsSeek;
-  iface.read = PHYS_RWopsRead;
-  iface.write = PHYS_RWopsWrite;
-  iface.close = PHYS_RWopsClose;
+  iface.size = [](void* userdata) -> Sint64 {
+    auto* file = static_cast<PHYSFS_File*>(userdata);
+    const auto size = PHYSFS_fileLength(file);
+    if (size < 0)
+      SetPhysFSError();
+    return size;
+  };
+  iface.seek = [](void* userdata, Sint64 offset, SDL_IOWhence whence) -> Sint64 {
+    auto* file = static_cast<PHYSFS_File*>(userdata);
+    Sint64 base = 0;
+    switch (whence) {
+      case SDL_IO_SEEK_SET:
+        break;
+      case SDL_IO_SEEK_CUR:
+        base = PHYSFS_tell(file);
+        break;
+      case SDL_IO_SEEK_END:
+        base = PHYSFS_fileLength(file);
+        break;
+      default:
+        SDL_SetError("invalid seek origin");
+        return -1;
+    }
+    if (base < 0) {
+      SetPhysFSError();
+      return -1;
+    }
+    if (offset < -base || offset > std::numeric_limits<Sint64>::max() - base) {
+      SDL_SetError("seek position is out of range");
+      return -1;
+    }
+    const auto position = base + offset;
+    if (!PHYSFS_seek(file, position)) {
+      SetPhysFSError();
+      return -1;
+    }
+    return position;
+  };
+  iface.read = [](void* userdata, void* buffer, size_t size,
+                  SDL_IOStatus* status) -> size_t {
+    auto* file = static_cast<PHYSFS_File*>(userdata);
+    const auto read = PHYSFS_readBytes(file, buffer, size);
+    if (read < 0) {
+      *status = SDL_IO_STATUS_ERROR;
+      SetPhysFSError();
+      return 0;
+    }
+    if (static_cast<size_t>(read) < size && PHYSFS_eof(file))
+      *status = SDL_IO_STATUS_EOF;
+    return static_cast<size_t>(read);
+  };
+  iface.write = [](void* userdata, const void* buffer, size_t size,
+                   SDL_IOStatus* status) -> size_t {
+    auto* file = static_cast<PHYSFS_File*>(userdata);
+    const auto written = PHYSFS_writeBytes(file, buffer, size);
+    if (written < 0) {
+      *status = SDL_IO_STATUS_ERROR;
+      SetPhysFSError();
+      return 0;
+    }
+    return static_cast<size_t>(written);
+  };
+  iface.flush = [](void* userdata, SDL_IOStatus*) {
+    return PHYSFS_flush(static_cast<PHYSFS_File*>(userdata)) || SetPhysFSError();
+  };
+  iface.close = [](void* userdata) {
+    return PHYSFS_close(static_cast<PHYSFS_File*>(userdata)) || SetPhysFSError();
+  };
 
   auto* stream = SDL_OpenIO(&iface, handle);
   if (!stream)
@@ -316,6 +340,30 @@ bool IOService::Exists(const std::string& filename) {
 #else
   return PHYSFS_exists(filename.c_str());
 #endif
+}
+
+IOService::ReadPathKind IOService::StatReadPath(URGE_EXCEPT,
+                                               const std::string& filename) {
+#if defined(OS_EMSCRIPTEN)
+  // An indexed lazy asset exists even before its bytes have been fetched.
+  if (emjs_resolve_path(filename.c_str(), nullptr, 0) > 0)
+    return ReadPathKind::kFile;
+#endif
+  (void)PHYSFS_getLastErrorCode();  // Clear any error left by an earlier operation.
+  PHYSFS_Stat stat;
+  if (PHYSFS_stat(filename.c_str(), &stat)) {
+    return stat.filetype == PHYSFS_FILETYPE_REGULAR ? ReadPathKind::kFile
+                                                   : ReadPathKind::kOther;
+  }
+  const auto error = PHYSFS_getLastErrorCode();
+  // Native paths can contain syntax PhysicsFS does not support (e.g. '..').
+  if (error == PHYSFS_ERR_OK || error == PHYSFS_ERR_NOT_FOUND ||
+      error == PHYSFS_ERR_BAD_FILENAME)
+    return ReadPathKind::kMissing;
+
+  exception_state.Throw(ExceptionState::kStreamError, "{}: {}", filename,
+                        PHYSFS_getErrorByCode(error));
+  return ReadPathKind::kOther;
 }
 
 std::vector<std::string> IOService::EnumDir(const std::string& dir) {

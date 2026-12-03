@@ -85,6 +85,7 @@
 #include "binding_window_xp.h"
 #include "binding_effect.h"
 #include "binding_audio_stream.h"
+#include "binding_io_stream.h"
 #include "binding_video.h"
 #include "binding_network_event.h"
 #include "binding_web_socket.h"
@@ -214,6 +215,7 @@ void InitBindings() {
   InitWindowXPBinding();
   InitEffectBinding();
   InitAudioStreamBinding();
+  InitIOStreamBinding();
   InitVideoBinding();
   InitNetworkEventBinding();
   InitWebSocketBinding();

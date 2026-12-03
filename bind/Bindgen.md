@@ -475,6 +475,8 @@ D/E/F 说明 raise 可以在这个帧里 try 的前后，所以**三段同处一
 | `kResetError` | `RGSSReset` |
 | `kRGSSError` / `kGPUError` | `RGSSError` |
 | `kIOError` | `Errno::ENOENT` |
+| `kStreamError` | `IOError` |
+| `kInvalidArgument` | `ArgumentError` |
 | 其它 | `StandardError` |
 
 `RGSSReset` / `RGSSError` 由 `InitBindings()` 在仍为 `nil` 时定义（`DefineRGSSExceptions`），

@@ -58,6 +58,7 @@
 #include "core/render/uniform.h"
 #include "core/scene/sprite_batch.h"
 #include "core/system/config.h"
+#include "core/system/screen_orientation.h"
 
 #include <cmath>
 
@@ -179,6 +180,7 @@ Graphics::Graphics(URGE_EXCEPT) : frame_rate_(Config::Get().xp() ? 40 : 60) {
   if (config.display.resizable != WindowResizable::kNone)
     window_flag |= SDL_WINDOW_RESIZABLE;
 
+  SetScreenOrientationHint(config.display.orientation);
   window_ = SDL_CreateWindow(config.game.title.c_str(), config.display.width,
                              config.display.height, window_flag);
   const float dpi = WindowSizeScale(window_);

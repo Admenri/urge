@@ -58,6 +58,11 @@ class URGE : public Singleton<URGE> {
   URGE_BINDING()
   RefPtr<Rect> GetWindowRect();
 
+  /* Requests landscape or portrait on supported mobile platforms. Returns
+   * whether the request was submitted, not whether rotation has finished. */
+  URGE_BINDING()
+  bool SetScreenOrientation(std::string orientation);
+
   URGE_BINDING()
   void OpenURL(std::string url);
 

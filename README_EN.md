@@ -266,6 +266,10 @@ MyGame/
 
 **Optional Windows console**: add the exact standalone command-line token `console` (for example, `Game console test` or `Game.exe console test`), or set `WinConsole=true` in the game INI's `[Platform]` section. Either dynamically allocates a console and routes C / Ruby / engine / SDL stdout and stderr to it. Existing `test` / `debug` / `btest` arguments still work, and log files such as `Game.log` are still written. The `console` switch applies only to that launch and is not saved to the INI; `WinConsole` defaults to `false`, and changes to this INI setting take effect on the next start.
 
+**Windows crash reports**: an unhandled native exception produces matching `.txt` and `.dmp` files in the game's `crash/` directory. If it is not writable, the engine tries `%LOCALAPPDATA%\URGE\crash`, then `%TEMP%\URGE-crash`. Set `URGE_CRASH_DIR` to try another directory first, `URGE_CRASH_DIALOG=0` to suppress the dialog, or `URGE_CRASH_DUMP=0` to disable capture.
+
+Start with the exception code, faulting module and call stack in the `.txt`. For more detail, open the `.dmp` in WinDbg with the `Game.pdb` from the same build. An attached debugger or immediate termination by another process or the OS can bypass the in-process handler. To verify a build, run the [crash integration test](tools/tests/crash/run.py): `python tools/tests/crash/run.py --engine <path to Game.exe>`.
+
 **MacOS**: put the executable file 'Game' into the game directory. Alternatively you can launch URGE.app select game.
 
 **Web / Android**: the executable name is fixed to `Game`, so `Game.ini`, `Data/` and the rest live at the site root or under `assets/` in the APK.
@@ -285,6 +289,7 @@ WinConsole = false
 [Display]
 Width = 544
 Height = 416
+Orientation = auto
 VSync = true
 Fullscreen = false
 FrameSkip = false
@@ -318,6 +323,7 @@ Configuration reference:
 | `Game` | `RTP` / `RTP1`–`RTP3` | empty | RPG Maker runtime names; detected automatically on Windows |
 | `Platform` | `WinConsole` | `false` | Windows only: dynamically allocate a console at startup and redirect stdout / stderr; changes take effect on the next start |
 | `Display` | `Width` / `Height` | XP: `640×480`; others: `544×416` | Logical resolution |
+| `Display` | `Orientation` | `auto` | Android startup orientation: `landscape` or `portrait`; `auto` preserves SDL's default behavior |
 | `Display` | `VSync` / `Fullscreen` / `FrameSkip` | `false` | Vertical sync, fullscreen and frame skipping |
 | `Display` | `BackgroundRunning` | `false` | Keep running while the window is unfocused; when off, the picture, logic and audio pause |
 | `Window` | `Resizable` | `none` | `none` / `free` / `ratio` |
@@ -335,6 +341,7 @@ Configuration reference:
 
 Additional notes:
 
+- **Android screen orientation**: set `Orientation = landscape` or `Orientation = portrait` under `[Display]` in `Game.ini` to pick the startup orientation. During play, call `URGE.set_screen_orientation("landscape")` or `URGE.set_screen_orientation("portrait")`. A return of `true` means the request was submitted; Android applies it asynchronously and may ignore it in multi-window mode or on some large screens. The INI setting controls the game window, not the Android launch splash screen. Values are case-insensitive. Invalid arguments or unsupported platforms return `false`. Switching neither writes back to the INI nor changes the logical resolution. Use `Graphics.resize_screen` separately if your game layout needs a different resolution.
 - **F1 / F2**: F1 opens the settings panel (key bindings, graphics, audio and engine information; new key bindings can be added there); F2 toggles the frame-rate display. Disable these engine shortcuts independently in `[Input]` without affecting the game's own key bindings.
 - **Fonts**: resolved as `Fonts/` → system fonts → embedded font; both file names (extension optional) and family names work. See [platform discovery and glyph fallback (Chinese)](core/font/README.md) for platform coverage and limits.
 - **Gamepads**: keyboard and gamepad map to the same set of slots; gamepads are hot-pluggable, with support for multiple devices, rumble, sticks and triggers.

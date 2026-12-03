@@ -34,6 +34,11 @@ class BindingMain {
   explicit BindingMain(urge::ExceptionState& exception_state);
   ~BindingMain();
 
+#if defined(_WIN32)
+  // Call before constructing the binding, once the host handles fatal faults.
+  static void UseNativeCrashHandler();
+#endif
+
   BindingMain(const BindingMain&) = delete;
   BindingMain& operator=(const BindingMain&) = delete;
 

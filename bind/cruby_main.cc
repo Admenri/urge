@@ -51,8 +51,20 @@ extern "C" void rb_call_builtin_inits(void);
 extern "C" void Init_enc(void);
 extern "C" void Init_ext(void);
 extern "C" void Init_zlib(void);
+#if defined(_WIN32)
+extern "C" int ruby_enable_coredump;
+#endif
 
 namespace binding {
+
+#if defined(_WIN32)
+void BindingMain::UseNativeCrashHandler() {
+  // CRuby's Init_signal uses this flag to leave the native fatal handlers
+  // alone. On Windows the CRT otherwise calls Ruby's SIGSEGV/SIGILL handler
+  // on the main thread before SEH can see the original exception context.
+  ruby_enable_coredump = 1;
+}
+#endif
 
 namespace {
 

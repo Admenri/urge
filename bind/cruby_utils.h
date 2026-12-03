@@ -207,6 +207,12 @@ inline void RaiseException(const urge::ExceptionState& exception_state) {
       klass = rb_const_get(rb_const_get(rb_cObject, rb_intern("Errno")),
                            rb_intern("ENOENT"));
       break;
+    case urge::ExceptionState::kStreamError:
+      klass = rb_eIOError;
+      break;
+    case urge::ExceptionState::kInvalidArgument:
+      klass = rb_eArgError;
+      break;
     default:
       break;
   }

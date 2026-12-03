@@ -54,6 +54,12 @@ class IOService : public Singleton<IOService> {
                 OpenCallback callback);
   SDL_IOStream* OpenReadRaw(URGE_EXCEPT, const std::string& filename);
   SDL_IOStream* OpenWrite(URGE_EXCEPT, const std::string& filename);
+
+ private:
+  friend class IOStream;
+
+  enum class ReadPathKind { kMissing, kFile, kOther };
+  ReadPathKind StatReadPath(URGE_EXCEPT, const std::string& filename);
 };
 
 }

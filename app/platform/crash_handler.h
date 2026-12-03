@@ -37,17 +37,17 @@ namespace crash {
 
    Windows only.  The files land in `<exe dir>/crash/`, falling back to
    `%LOCALAPPDATA%\URGE\crash` and then to `%TEMP%` when the game directory
-   refuses them (an install under `Program Files`, a read-only disc).  Two
-   switches override that, read once at install time:
+   refuses them (an install under `Program Files`, a read-only disc):
 
      URGE_CRASH_DUMP=0     do nothing at all
-     URGE_CRASH_DIR=<dir>  write there instead
+     URGE_CRASH_DIR=<dir>  try this directory first
      URGE_CRASH_FULL=1     dump the whole address space, not just the stacks
      URGE_CRASH_DIALOG=0   never show the message box
 
    Call it as early as the host can: a fault during engine start-up is exactly
-   the kind that has no log line in front of it. */
-void Install();
+   the kind that has no log line in front of it. Returns whether reporting is
+   active. */
+bool Install();
 
 /* Records the log the host mirrors itself into, so the report can point the
    reader at it.  The path is UTF-8, which is what the rest of the host passes

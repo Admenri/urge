@@ -259,6 +259,10 @@ MyGame/
 
 **Windows 可选控制台**：启动时添加完全匹配的独立参数 `console`（例如 `Game console test` 或 `Game.exe console test`），或在游戏 INI 的 `[Platform]` 段设置 `WinConsole=true`，即可动态创建控制台，将 C / Ruby / 引擎 / SDL 的标准输出与标准错误路由到该窗口。原有 `test` / `debug` / `btest` 参数仍正常生效，日志文件（如 `Game.log`）仍正常写入。命令行 `console` 仅对本次启动有效，不会写回 INI；`WinConsole` 默认 `false`，修改此 INI 设置在下次启动时生效。
 
+**Windows 崩溃报告**：未处理的原生异常会在游戏目录的 `crash/` 下留下同名的 `.txt` 和 `.dmp`。写不进去时，依次尝试 `%LOCALAPPDATA%\URGE\crash`、`%TEMP%\URGE-crash`。`URGE_CRASH_DIR` 可指定优先目录，`URGE_CRASH_DIALOG=0` 可关闭弹窗，`URGE_CRASH_DUMP=0` 可关闭捕获。
+
+先看 `.txt` 中的异常码、故障模块和调用栈；需要进一步定位时，用 WinDbg 打开 `.dmp`，并加载同一次构建的 `Game.pdb`。调试器接管、外部强制结束进程或系统直接终止进程时，引擎内的处理器不能保证留下报告。可用 [崩溃转储回归测试](tools/tests/crash/run.py) 验证当前构建：`python tools/tests/crash/run.py --engine <Game.exe 路径>`。
+
 **MacOS**: 将Game可执行文件放入游戏目录，确保具有可执行权限。或使用URGE.app启动后选择游戏目录来启动游戏。 
 
 **Web / Android**：可执行名固定为 `Game`，因此配置与资源分别位于站点根目录或 APK 的 `assets/` 下的 `Game.ini`、`Data/` 等路径。
@@ -278,6 +282,7 @@ WinConsole = false
 [Display]
 Width = 544
 Height = 416
+Orientation = auto
 VSync = true
 Fullscreen = false
 FrameSkip = false
@@ -311,6 +316,7 @@ C = Space,Return,pad:a
 | `Game` | `RTP` / `RTP1`–`RTP3` | 空 | RPG Maker 运行库名称；Windows 下自动探测 |
 | `Platform` | `WinConsole` | `false` | 仅 Windows：启动时动态创建控制台并重定向标准输出 / 标准错误；修改后下次启动生效 |
 | `Display` | `Width` / `Height` | XP：`640×480`；其余：`544×416` | 逻辑分辨率 |
+| `Display` | `Orientation` | `auto` | Android 启动方向：`landscape` 横屏，`portrait` 竖屏；`auto` 保留 SDL 的默认行为 |
 | `Display` | `VSync` / `Fullscreen` / `FrameSkip` | `false` | 垂直同步、全屏与跳帧 |
 | `Display` | `BackgroundRunning` | `false` | 窗口失焦时是否继续运行；关闭时自动暂停画面、逻辑与音频 |
 | `Window` | `Resizable` | `none` | `none` / `free` / `ratio` |
@@ -328,6 +334,7 @@ C = Space,Return,pad:a
 
 补充说明：
 
+- **Android 横竖屏**：在 `Game.ini` 的 `[Display]` 中设置 `Orientation = landscape` 或 `Orientation = portrait` 指定启动方向。运行中调用 `URGE.set_screen_orientation("landscape")` 或 `URGE.set_screen_orientation("portrait")`；返回 `true` 表示请求已提交，实际旋转由系统异步完成。该配置作用于游戏画面，不改变 Android 的启动闪屏；部分大屏设备或分屏模式下系统可能忽略旋转请求。方向值不区分大小写，无效参数或不支持的平台返回 `false`。运行时切换不会回写 INI，也不会改动游戏逻辑分辨率；需要更换游戏布局大小时，可另行调用 `Graphics.resize_screen`。
 - **F1 / F2**：F1 打开设置面板（键位、图形、音频与引擎信息，可在此添加键位绑定），F2 切换帧率显示。可在 `[Input]` 中分别禁用这两个引擎快捷键，不影响游戏自己的键位绑定。
 - **字体**：按 `Fonts/` → 系统字库 → 内嵌字体的顺序解析；文件名（可省略扩展名）与族名均可使用。系统字体发现范围与缺字回退见 [字体说明](core/font/README.md)。
 - **手柄**：键盘与手柄映射到同一套 slot；手柄热插拔即用，支持多设备、震动与摇杆 / 扳机。

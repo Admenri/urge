@@ -96,10 +96,9 @@ bool g_enabled = false;
    dying while the first is still dumping -- must not start a second one. */
 volatile LONG g_reporting = 0;
 
-/* Whatever was on top of the unhandled-exception chain before this file got
-   there.  It is asked first, and a real answer from it ends the matter: the
-   interpreter's collector installs a filter of its own for the duration of a
-   compaction, and an access violation it repairs is not a crash. */
+/* Honor any top-level filter that was already installed. CRuby's collector
+   can also temporarily replace ours during compaction to handle its own
+   recoverable page faults. */
 LPTOP_LEVEL_EXCEPTION_FILTER g_previous_filter = nullptr;
 
 struct DbgHelp {
@@ -175,6 +174,14 @@ void MakeStamp(wchar_t* out, std::size_t capacity) {
   _snwprintf_s(out, capacity, _TRUNCATE, L"%04u%02u%02u-%02u%02u%02u",
                now.wYear, now.wMonth, now.wDay, now.wHour, now.wMinute,
                now.wSecond);
+}
+
+bool MakeArtifactPath(wchar_t (&path)[kPathChars],
+                      const wchar_t* stamp,
+                      const wchar_t* extension) {
+  return _snwprintf_s(path, kPathChars, _TRUNCATE, L"%s\\%s_%s_%u.%s",
+                      g_dump_dir, g_app_name, stamp, GetCurrentProcessId(),
+                      extension) >= 0;
 }
 
 const wchar_t* ExceptionName(DWORD code) {
@@ -545,14 +552,11 @@ bool WriteArtifacts(EXCEPTION_POINTERS* info, DWORD thread_id) {
   wchar_t stamp[32];
   MakeStamp(stamp, 32);
 
-  wchar_t base[kPathChars];
-  _snwprintf_s(base, kPathChars, _TRUNCATE, L"%s\\%s_%s_%u", g_dump_dir,
-               g_app_name, stamp, GetCurrentProcessId());
-
   wchar_t report_path[kPathChars];
-  _snwprintf_s(report_path, kPathChars, _TRUNCATE, L"%s.txt", base);
   wchar_t dump_path[kPathChars];
-  _snwprintf_s(dump_path, kPathChars, _TRUNCATE, L"%s.dmp", base);
+  if (!MakeArtifactPath(report_path, stamp, L"txt") ||
+      !MakeArtifactPath(dump_path, stamp, L"dmp"))
+    return false;
 
   const EXCEPTION_RECORD* record = info ? info->ExceptionRecord : nullptr;
   const DWORD code = record ? record->ExceptionCode : 0;
@@ -728,10 +732,7 @@ LONG WINAPI OnUnhandledException(EXCEPTION_POINTERS* info) {
   if (IsDebuggerPresent())
     return EXCEPTION_CONTINUE_SEARCH;
 
-  /* Whatever was here before gets the first refusal.  During a compaction the
-     interpreter's collector repairs access violations by un-protecting the page
-     it just moved and resuming -- a crash report for one of those would be a
-     lie, and returning its answer keeps the run alive. */
+  /* Give any previously installed filter a chance to handle the exception. */
   if (g_previous_filter) {
     LONG result = g_previous_filter(info);
     if (result != EXCEPTION_CONTINUE_SEARCH)
@@ -832,35 +833,50 @@ void SplitExecutablePath(const wchar_t* path) {
     wcscpy_s(g_app_name, L"Game");
 }
 
-bool ResolveDumpDirectory() {
-  if (ReadEnvironment(L"URGE_CRASH_DIR", g_dump_dir, kPathChars))
-    return EnsureDirectory(g_dump_dir);
+bool IsDumpDirectoryWritable() {
+  // An existing directory can still deny file creation. Probe with a name
+  // as long as the real artifacts to also catch Win32 path-length limits.
+  wchar_t stamp[32];
+  MakeStamp(stamp, 32);
+  wchar_t probe[kPathChars];
+  if (!MakeArtifactPath(probe, stamp, L"tmp") || !EnsureDirectory(g_dump_dir))
+    return false;
 
-  _snwprintf_s(g_dump_dir, kPathChars, _TRUNCATE, L"%s\\crash", g_app_dir);
-  if (EnsureDirectory(g_dump_dir))
+  HANDLE file = CreateFileW(probe, GENERIC_WRITE, 0, nullptr, CREATE_NEW,
+                            FILE_ATTRIBUTE_TEMPORARY | FILE_FLAG_DELETE_ON_CLOSE,
+                            nullptr);
+  if (file == INVALID_HANDLE_VALUE)
+    return false;
+  CloseHandle(file);
+  return true;
+}
+
+bool ResolveDumpDirectory() {
+  wchar_t local[kPathChars];
+  if (ReadEnvironment(L"URGE_CRASH_DIR", local, kPathChars)) {
+    // The host changes the working directory after installing the handler.
+    DWORD length = GetFullPathNameW(local, kPathChars, g_dump_dir, nullptr);
+    if (length > 0 && length < kPathChars && IsDumpDirectoryWritable())
+      return true;
+  }
+
+  if (_snwprintf_s(g_dump_dir, kPathChars, _TRUNCATE, L"%s\\crash",
+                   g_app_dir) >= 0 &&
+      IsDumpDirectoryWritable())
     return true;
 
-  /* A game installed under `Program Files` cannot write beside its own
-     executable.  The per-user directory is where the save data would go
-     anyway, and it always exists once the folder is made. */
-  wchar_t local[kPathChars];
-  if (ReadEnvironment(L"LOCALAPPDATA", local, kPathChars)) {
-    _snwprintf_s(g_dump_dir, kPathChars, _TRUNCATE, L"%s\\URGE", local);
-    EnsureDirectory(g_dump_dir);
-    _snwprintf_s(g_dump_dir, kPathChars, _TRUNCATE, L"%s\\URGE\\crash", local);
-    if (EnsureDirectory(g_dump_dir))
-      return true;
-  }
+  if (ReadEnvironment(L"LOCALAPPDATA", local, kPathChars) &&
+      _snwprintf_s(g_dump_dir, kPathChars, _TRUNCATE, L"%s\\URGE", local) >= 0 &&
+      EnsureDirectory(g_dump_dir) &&
+      _snwprintf_s(g_dump_dir, kPathChars, _TRUNCATE, L"%s\\URGE\\crash", local) >= 0 &&
+      IsDumpDirectoryWritable())
+    return true;
 
-  /* `GetTempPathW` always ends with a separator. */
+  // GetTempPathW always ends with a separator.
   DWORD length = GetTempPathW(kPathChars, local);
-  if (length > 0 && length < kPathChars) {
-    _snwprintf_s(g_dump_dir, kPathChars, _TRUNCATE, L"%sURGE-crash", local);
-    if (EnsureDirectory(g_dump_dir))
-      return true;
-  }
-
-  return false;
+  return length > 0 && length < kPathChars &&
+         _snwprintf_s(g_dump_dir, kPathChars, _TRUNCATE, L"%sURGE-crash", local) >= 0 &&
+         IsDumpDirectoryWritable();
 }
 
 bool Setup() {
@@ -874,7 +890,8 @@ bool Setup() {
     return false;
 
   wchar_t exe_path[kPathChars];
-  if (!GetModuleFileNameW(nullptr, exe_path, kPathChars))
+  DWORD length = GetModuleFileNameW(nullptr, exe_path, kPathChars);
+  if (!length || length >= kPathChars)
     return false;
   SplitExecutablePath(exe_path);
 
@@ -914,17 +931,18 @@ bool Setup() {
 namespace platform {
 namespace crash {
 
-void Install() {
+bool Install() {
   /* Installing twice would put this file's filter on top of itself, and the
      chain would call it back in an endless loop the first time anything
      faulted. */
   if (g_enabled)
-    return;
+    return true;
   if (!Setup())
-    return;
+    return false;
 
-  g_enabled = true;
   g_previous_filter = SetUnhandledExceptionFilter(&OnUnhandledException);
+  g_enabled = true;
+  return true;
 }
 
 void SetLogPath(const char* utf8_path) {

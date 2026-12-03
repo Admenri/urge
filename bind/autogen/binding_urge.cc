@@ -31,7 +31,7 @@ namespace binding {
 
 // --- GENERATED BEGIN ---
 // -------------------------------------------------------------------------
-// URGE  (core/system/urge.h:39-101)
+// URGE  (core/system/urge.h:39-106)
 // -------------------------------------------------------------------------
 
 RB_FUNC(URGE_GetPlatform) {
@@ -110,6 +110,22 @@ RB_FUNC(URGE_GetWindowRect) {
   }
 
   return WrapOwnedObject(result, kRectDataType);
+}
+
+RB_FUNC(URGE_SetScreenOrientation) {
+  CheckArgc(argc, 1);
+  VALUE orientation_val;
+  ParseArgs(argc, argv, "o", &orientation_val);
+  orientation_val = rb_obj_as_string(orientation_val);
+
+  bool result = false;
+
+  {
+    result = urge::URGE::Get(
+        ).SetScreenOrientation(CopyRubyString(orientation_val));
+  }
+
+  return result ? Qtrue : Qfalse;
 }
 
 RB_FUNC(URGE_OpenURL) {
@@ -315,6 +331,7 @@ void InitURGEBinding() {
   DefineModuleFunction(mod, "set_window_icon", URGE_SetWindowIcon);
   DefineModuleFunction(mod, "move_window", URGE_MoveWindow);
   DefineModuleFunction(mod, "get_window_rect", URGE_GetWindowRect);
+  DefineModuleFunction(mod, "set_screen_orientation", URGE_SetScreenOrientation);
   DefineModuleFunction(mod, "open_url", URGE_OpenURL);
   DefineModuleFunction(mod, "add_load_path", URGE_AddLoadPath);
   DefineModuleFunction(mod, "remove_load_path", URGE_RemoveLoadPath);

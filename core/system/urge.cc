@@ -36,6 +36,7 @@
 #include "core/canvas/image.h"
 #include "core/common/utility.h"
 #include "core/graphics/graphics.h"
+#include "core/system/screen_orientation.h"
 #include "core/system/urge_bundle.h"
 #include "monocypher.h"
 #include "physfs.h"
@@ -101,6 +102,11 @@ RefPtr<Rect> URGE::GetWindowRect() {
   SDL_GetWindowPosition(window, &x, &y);
   SDL_GetWindowSize(window, &width, &height);
   return MakeRefCounted<Rect>(x, y, width, height);
+}
+
+bool URGE::SetScreenOrientation(std::string orientation) {
+  const auto parsed = ParseScreenOrientation(orientation);
+  return parsed && CurrentWindow() && RequestScreenOrientation(*parsed);
 }
 
 void URGE::OpenURL(std::string url) {

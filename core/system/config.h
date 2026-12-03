@@ -30,6 +30,7 @@
 #include "core/common/inirw.h"
 #include "core/common/object.h"
 #include "core/input/key_sym.h"
+#include "core/system/screen_orientation.h"
 
 namespace urge {
 
@@ -87,6 +88,7 @@ class Config : public Singleton<Config> {
     bool fullscreen = false;
     bool frame_skip = false;
     bool background_running = false;
+    ScreenOrientation orientation = ScreenOrientation::kAuto;
     WindowResizable resizable = WindowResizable::kNone;
   } display;
 

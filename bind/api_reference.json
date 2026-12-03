@@ -3,7 +3,7 @@
     "title": "URGE Binding IR",
     "generator": "bind/gen_api_json.py",
     "rules": "bind/Bindgen.md",
-    "generated_at": "2026-12-02T13:02:28Z",
+    "generated_at": "2026-12-03T10:53:56Z",
     "source_headers": [
       "core/audio/audio.h",
       "core/audio/audio_service.h",
@@ -94,6 +94,8 @@
       "core/system/config.h",
       "core/system/filesystem.h",
       "core/system/ini_encoding.h",
+      "core/system/io_stream.h",
+      "core/system/screen_orientation.h",
       "core/system/system_info.h",
       "core/system/urge.h",
       "core/system/urge_bundle.h",
@@ -560,7 +562,7 @@
     {
       "constants": [],
       "unsupported": [],
-      "export": "core/system/config.h:43-52",
+      "export": "core/system/config.h:44-53",
       "cpp_name": "Config",
       "cpp_parent": "Singleton",
       "header": "core/system/config.h",
@@ -594,7 +596,7 @@
           ],
           "has_exception": false,
           "header_annotation": false,
-          "export": "core/system/config.h:43-52"
+          "export": "core/system/config.h:44-53"
         },
         {
           "ruby_name": "set_value",
@@ -622,7 +624,7 @@
           ],
           "has_exception": false,
           "header_annotation": false,
-          "export": "core/system/config.h:43-52"
+          "export": "core/system/config.h:44-53"
         }
       ]
     },
@@ -4097,7 +4099,7 @@
         }
       ],
       "unsupported": [],
-      "export": "core/system/urge.h:39-101",
+      "export": "core/system/urge.h:39-106",
       "cpp_name": "URGE",
       "cpp_parent": "Singleton",
       "header": "core/system/urge.h",
@@ -4115,7 +4117,7 @@
           "params": [],
           "has_exception": false,
           "header_annotation": true,
-          "export": "core/system/urge.h:39-101"
+          "export": "core/system/urge.h:39-106"
         },
         {
           "ruby_name": "set_window_title",
@@ -4133,7 +4135,7 @@
           ],
           "has_exception": false,
           "header_annotation": false,
-          "export": "core/system/urge.h:39-101"
+          "export": "core/system/urge.h:39-106"
         },
         {
           "ruby_name": "set_window_icon",
@@ -4151,7 +4153,7 @@
           ],
           "has_exception": false,
           "header_annotation": false,
-          "export": "core/system/urge.h:39-101"
+          "export": "core/system/urge.h:39-106"
         },
         {
           "ruby_name": "move_window",
@@ -4174,7 +4176,7 @@
           ],
           "has_exception": false,
           "header_annotation": false,
-          "export": "core/system/urge.h:39-101"
+          "export": "core/system/urge.h:39-106"
         },
         {
           "ruby_name": "move_window",
@@ -4207,7 +4209,7 @@
           ],
           "has_exception": false,
           "header_annotation": false,
-          "export": "core/system/urge.h:39-101"
+          "export": "core/system/urge.h:39-106"
         },
         {
           "ruby_name": "get_window_rect",
@@ -4219,7 +4221,25 @@
           "params": [],
           "has_exception": false,
           "header_annotation": false,
-          "export": "core/system/urge.h:39-101"
+          "export": "core/system/urge.h:39-106"
+        },
+        {
+          "ruby_name": "set_screen_orientation",
+          "cpp_name": "SetScreenOrientation",
+          "return": {
+            "cpp_type": "bool",
+            "ruby_type": "Boolean"
+          },
+          "params": [
+            {
+              "name": "orientation",
+              "type": "std::string",
+              "default": null
+            }
+          ],
+          "has_exception": false,
+          "header_annotation": false,
+          "export": "core/system/urge.h:39-106"
         },
         {
           "ruby_name": "open_url",
@@ -4237,7 +4257,7 @@
           ],
           "has_exception": false,
           "header_annotation": false,
-          "export": "core/system/urge.h:39-101"
+          "export": "core/system/urge.h:39-106"
         },
         {
           "ruby_name": "add_load_path",
@@ -4265,7 +4285,7 @@
           ],
           "has_exception": false,
           "header_annotation": false,
-          "export": "core/system/urge.h:39-101"
+          "export": "core/system/urge.h:39-106"
         },
         {
           "ruby_name": "remove_load_path",
@@ -4283,7 +4303,7 @@
           ],
           "has_exception": false,
           "header_annotation": false,
-          "export": "core/system/urge.h:39-101"
+          "export": "core/system/urge.h:39-106"
         },
         {
           "ruby_name": "set_bundle_password",
@@ -4301,7 +4321,7 @@
           ],
           "has_exception": false,
           "header_annotation": false,
-          "export": "core/system/urge.h:39-101"
+          "export": "core/system/urge.h:39-106"
         },
         {
           "ruby_name": "message_box",
@@ -4319,7 +4339,7 @@
           ],
           "has_exception": false,
           "header_annotation": true,
-          "export": "core/system/urge.h:39-101"
+          "export": "core/system/urge.h:39-106"
         },
         {
           "ruby_name": "message_box",
@@ -4362,7 +4382,7 @@
           ],
           "has_exception": false,
           "header_annotation": true,
-          "export": "core/system/urge.h:39-101"
+          "export": "core/system/urge.h:39-106"
         },
         {
           "ruby_name": "clipboard",
@@ -4375,7 +4395,7 @@
           "header_annotation": false,
           "attr": true,
           "attr_value_type": "std::string",
-          "export": "core/system/urge.h:39-101"
+          "export": "core/system/urge.h:39-106"
         },
         {
           "ruby_name": "clipboard=",
@@ -4395,7 +4415,7 @@
           "attr": true,
           "setter": true,
           "attr_value_type": "std::string",
-          "export": "core/system/urge.h:39-101"
+          "export": "core/system/urge.h:39-106"
         }
       ]
     }
@@ -19333,6 +19353,228 @@
       "name": "AudioStream",
       "ruby_superclass": "Object",
       "glue": false
+    },
+    {
+      "constructors": [],
+      "initialize_copy": null,
+      "instance_methods": [
+        {
+          "ruby_name": "seek",
+          "cpp_name": "Seek",
+          "return": {
+            "cpp_type": "int64_t",
+            "ruby_type": "Integer"
+          },
+          "params": [
+            {
+              "name": "offset",
+              "type": "int64_t",
+              "default": null
+            },
+            {
+              "name": "whence",
+              "type": "int32_t",
+              "default": "kSeekSet"
+            }
+          ],
+          "has_exception": true,
+          "header_annotation": false,
+          "export": "core/system/io_stream.h:19-64"
+        },
+        {
+          "ruby_name": "tell",
+          "cpp_name": "Tell",
+          "return": {
+            "cpp_type": "int64_t",
+            "ruby_type": "Integer"
+          },
+          "params": [],
+          "has_exception": true,
+          "header_annotation": false,
+          "export": "core/system/io_stream.h:19-64"
+        },
+        {
+          "ruby_name": "length",
+          "cpp_name": "Length",
+          "return": {
+            "cpp_type": "int64_t",
+            "ruby_type": "Integer"
+          },
+          "params": [],
+          "has_exception": true,
+          "header_annotation": false,
+          "export": "core/system/io_stream.h:19-64"
+        },
+        {
+          "ruby_name": "read",
+          "cpp_name": "Read",
+          "return": {
+            "cpp_type": "std::string",
+            "ruby_type": "String"
+          },
+          "params": [
+            {
+              "name": "length",
+              "type": "int64_t",
+              "default": "-1"
+            }
+          ],
+          "has_exception": true,
+          "header_annotation": false,
+          "export": "core/system/io_stream.h:19-64",
+          "binary": true
+        },
+        {
+          "ruby_name": "write",
+          "cpp_name": "Write",
+          "return": {
+            "cpp_type": "int64_t",
+            "ruby_type": "Integer"
+          },
+          "params": [
+            {
+              "name": "data",
+              "type": "std::string",
+              "default": null
+            }
+          ],
+          "has_exception": true,
+          "header_annotation": false,
+          "export": "core/system/io_stream.h:19-64"
+        },
+        {
+          "ruby_name": "flush",
+          "cpp_name": "Flush",
+          "return": {
+            "cpp_type": "void",
+            "ruby_type": "nil"
+          },
+          "params": [],
+          "has_exception": true,
+          "header_annotation": false,
+          "export": "core/system/io_stream.h:19-64"
+        },
+        {
+          "ruby_name": "close",
+          "cpp_name": "Close",
+          "return": {
+            "cpp_type": "void",
+            "ruby_type": "nil"
+          },
+          "params": [],
+          "has_exception": true,
+          "header_annotation": false,
+          "export": "core/system/io_stream.h:19-64"
+        },
+        {
+          "ruby_name": "closed?",
+          "cpp_name": "Closed",
+          "return": {
+            "cpp_type": "bool",
+            "ruby_type": "Boolean"
+          },
+          "params": [],
+          "has_exception": false,
+          "header_annotation": true,
+          "export": "core/system/io_stream.h:19-64"
+        }
+      ],
+      "attributes": [],
+      "data_attributes": [],
+      "class_methods": [
+        {
+          "ruby_name": "exist?",
+          "cpp_name": "Exists",
+          "return": {
+            "cpp_type": "bool",
+            "ruby_type": "Boolean"
+          },
+          "params": [
+            {
+              "name": "filename",
+              "type": "std::string",
+              "default": null
+            }
+          ],
+          "has_exception": false,
+          "header_annotation": true,
+          "export": "core/system/io_stream.h:19-64"
+        },
+        {
+          "ruby_name": "from_file",
+          "cpp_name": "FromFile",
+          "return": {
+            "cpp_type": "RefPtr<IOStream>",
+            "ruby_type": "IOStream"
+          },
+          "params": [
+            {
+              "name": "filename",
+              "type": "std::string",
+              "default": null
+            },
+            {
+              "name": "mode",
+              "type": "std::string",
+              "default": "\"rb\""
+            }
+          ],
+          "has_exception": true,
+          "header_annotation": false,
+          "export": "core/system/io_stream.h:19-64"
+        },
+        {
+          "ruby_name": "from_memory",
+          "cpp_name": "FromMemory",
+          "return": {
+            "cpp_type": "RefPtr<IOStream>",
+            "ruby_type": "IOStream"
+          },
+          "params": [
+            {
+              "name": "data",
+              "type": "std::string",
+              "default": "\"\""
+            }
+          ],
+          "has_exception": true,
+          "header_annotation": false,
+          "export": "core/system/io_stream.h:19-64"
+        }
+      ],
+      "class_attributes": [],
+      "constants": [
+        {
+          "name": "SEEK_SET",
+          "cpp_name": "kSeekSet",
+          "value": "0"
+        },
+        {
+          "name": "SEEK_CUR",
+          "cpp_name": "kSeekCur",
+          "value": "1"
+        },
+        {
+          "name": "SEEK_END",
+          "cpp_name": "kSeekEnd",
+          "value": "2"
+        }
+      ],
+      "marshal": {
+        "dump": false,
+        "load": false
+      },
+      "equal": false,
+      "index": null,
+      "unsupported": [],
+      "export": "core/system/io_stream.h:19-64",
+      "cpp_name": "IOStream",
+      "cpp_parent": "Object",
+      "header": "core/system/io_stream.h",
+      "kind": "class",
+      "name": "IOStream",
+      "ruby_superclass": "Object",
+      "glue": true
     },
     {
       "constructors": [

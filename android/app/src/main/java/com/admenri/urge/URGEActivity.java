@@ -1,6 +1,7 @@
 package com.admenri.urge;
 
 import android.app.Activity;
+import android.content.pm.ActivityInfo;
 import android.content.pm.ApplicationInfo;
 import android.util.Log;
 
@@ -48,6 +49,30 @@ public class URGEActivity extends SDLActivity {
     private static final String ASSET_ROOT = "assets/";
 
     private static final int BUFFER_SIZE = 64 * 1024;
+
+    // Keep in sync with core/system/screen_orientation.cc.
+    private static final int COMMAND_SET_SCREEN_ORIENTATION = COMMAND_USER;
+    private static final int ORIENTATION_LANDSCAPE = 1;
+    private static final int ORIENTATION_PORTRAIT = 2;
+
+    /** Called by SDL's command handler on the Android UI thread. */
+    @Override
+    protected boolean onUnhandledMessage(int command, Object param) {
+        if (command != COMMAND_SET_SCREEN_ORIENTATION || !(param instanceof Integer)) {
+            return super.onUnhandledMessage(command, param);
+        }
+        // Match what SDL selects for each pair in SDL_HINT_ORIENTATIONS.
+        switch ((Integer) param) {
+            case ORIENTATION_LANDSCAPE:
+                setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE);
+                return true;
+            case ORIENTATION_PORTRAIT:
+                setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT);
+                return true;
+            default:
+                return false;
+        }
+    }
 
     /**
      * The engine is built as a shared library called {@code main}, and this is
