@@ -30,12 +30,6 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Python packages
-        run: python -m pip install --disable-pip-version-check -r requirements.txt
-
-      # wgpu-native is built by Corrosion, which drives cargo.
-      - uses: dtolnay/rust-toolchain@stable
-
       - uses: lukka/get-cmake@latest
 
       - name: Configure
@@ -62,6 +56,7 @@ jobs:
           Copy-Item build/ci/app/RelWithDebInfo/Game.exe dist/urge-windows-x64.exe
           Copy-Item build/ci/app/audio-codec-licenses.txt dist/audio-codec-licenses.txt
           Copy-Item build/ci/app/ruby-encoding-licenses.txt dist/ruby-encoding-licenses.txt
+          Copy-Item -Recurse build/ci/app/dawn-licenses dist/dawn-licenses
 
       - uses: actions/upload-artifact@v7
         with:
@@ -105,7 +100,7 @@ jobs:
       - name: Native dependencies
         run: |
           set -euo pipefail
-          dnf install -y nasm pkgconf-pkg-config clang perl-core \
+          dnf install -y nasm pkgconf-pkg-config perl-core \
             zlib-devel alsa-lib-devel pulseaudio-libs-devel libX11-devel \
             libXcursor-devel libXext-devel libXi-devel libXrandr-devel \
             libXScrnSaver-devel libXtst-devel wayland-devel libxkbcommon-devel \
@@ -113,10 +108,8 @@ jobs:
             xorg-x11-server-Xvfb xorg-x11-xauth \
             vulkan-loader mesa-vulkan-drivers mesa-dri-drivers mesa-libGL
 
-      - uses: dtolnay/rust-toolchain@stable
-
       - name: Python packages
-        run: python -m pip install --disable-pip-version-check -r requirements.txt ninja
+        run: python -m pip install --disable-pip-version-check ninja
 
       - name: CI static dependencies
         run: |
@@ -165,6 +158,7 @@ jobs:
           cp app/platform/linux/README.md "$package/README.md"
           cp "$native/app/audio-codec-licenses.txt" "$package/licenses/"
           cp "$native/app/ruby-encoding-licenses.txt" "$package/licenses/"
+          cp -R "$native/app/dawn-licenses" "$package/licenses/"
           for item in \
             'third_party/SDL/LICENSE.txt:sdl.txt' \
             'third_party/SDL_image/LICENSE.txt:sdl-image.txt' \
@@ -177,9 +171,6 @@ jobs:
             'third_party/physfs/LICENSE.txt:physfs.txt' \
             'third_party/ruby/COPYING:ruby.txt' \
             'third_party/ruby/BSDL:ruby-bsd.txt' \
-            'third_party/wgpu-cmake/wgpu-native/LICENSE.MIT:wgpu-mit.txt' \
-            'third_party/wgpu-cmake/wgpu-native/LICENSE.APACHE:wgpu-apache.txt' \
-            'third_party/wgpu-cmake/wgpu-native/ffi/webgpu-headers/LICENSE:webgpu-headers.txt' \
             'third_party/imgui/LICENSE.txt:imgui.txt' \
             'third_party/glm/copying.txt:glm.txt' \
             'third_party/zlib/LICENSE:zlib.txt' \
@@ -286,17 +277,10 @@ jobs:
         with:
           python-version: "3.12"
 
-      - uses: dtolnay/rust-toolchain@stable
-
       - uses: lukka/get-cmake@latest
 
-      - name: Xcode libclang for bindgen
-        run: |
-          set -euo pipefail
-          libclang="$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain/usr/lib"
-          test -f "$libclang/libclang.dylib"
-          echo "LIBCLANG_PATH=$libclang" >> "$GITHUB_ENV"
-          test "$(uname -m)" = arm64
+      - name: Verify Apple Silicon runner
+        run: test "$(uname -m)" = arm64
 
       - name: Build native executable and app
         run: |
@@ -366,9 +350,6 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Python packages
-        run: python -m pip install --disable-pip-version-check -r requirements.txt
-
       - uses: emscripten-core/setup-emsdk@v16
         with:
           version: ${{ env.EMSDK_VERSION }}
@@ -432,17 +413,10 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Python packages
-        run: python -m pip install --disable-pip-version-check -r requirements.txt
-
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "21"
-
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: aarch64-linux-android
 
       - uses: lukka/get-cmake@latest
 
@@ -517,26 +491,6 @@ jobs:
           echo "URGE_BUILD_TOOLS=$BUILD_TOOLS" >> "$GITHUB_ENV"
           echo "URGE: compileSdk=$COMPILE_SDK buildTools=$BUILD_TOOLS"
 
-      # NDK r27's Linux prebuilt no longer carries libclang.so; bindgen needs a
-      # host one to parse wgpu's C headers.
-      - name: libclang for bindgen
-        run: |
-          set -euo pipefail
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends libclang-dev
-          LIBCLANG_FILE="$(find /usr/lib/llvm-* -name 'libclang.so*' 2>/dev/null \
-            | sort -V | tail -n 1 || true)"
-          if [ -z "$LIBCLANG_FILE" ]; then
-            LIBCLANG_FILE="$(find /usr/lib -name 'libclang.so*' 2>/dev/null \
-              | sort -V | tail -n 1 || true)"
-          fi
-          if [ -z "$LIBCLANG_FILE" ]; then
-            echo "no system libclang found" >&2
-            exit 1
-          fi
-          echo "LIBCLANG_PATH=$(dirname "$LIBCLANG_FILE")" >> "$GITHUB_ENV"
-          echo "URGE: LIBCLANG_PATH=$(dirname "$LIBCLANG_FILE")"
-
       - name: Configure
         run: cmake --preset android-arm64
 
@@ -551,7 +505,7 @@ jobs:
           set -e
           if [ "$status" -ne 0 ]; then
             echo "::group::Errors from the native build"
-            grep -nE 'error:|FAILED:|panicked at|fatal error|Unable to find' \
+            grep -nE 'error:|FAILED:|fatal error|Unable to find' \
               build-android.log | tail -60 || true
             echo "::endgroup::"
           fi

@@ -96,7 +96,7 @@ option(URGE_ENABLE_VIDEO
 option(URGE_ENABLE_NETWORK
   "Build the WebSocket and HTTP client" ON)
 
-# The static CRT, the static C++ library, SDL and wgpu import a few functions
+# The static CRT, the static C++ library and SDL import a few functions
 # that only exist from Windows 8 on (WaitOnAddress, ProcessPrng, CreateFile2,
 # ...).  Windows 7 refuses to start the process because those imports cannot
 # be resolved, even when the code behind them is never reached.  This switch

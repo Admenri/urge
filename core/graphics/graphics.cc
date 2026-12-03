@@ -796,7 +796,13 @@ void Graphics::PresentInternal(URGE_EXCEPT) {
 
   if (!present_.configured) {
     wgpu::SurfaceCapabilities capabilities;
-    surface.GetCapabilities(device.adapter(), &capabilities);
+    if (surface.GetCapabilities(device.adapter(), &capabilities) !=
+            wgpu::Status::Success ||
+        capabilities.formatCount == 0) {
+      exception_state.Throw(ExceptionState::kRGSSError,
+                            "failed to query surface formats.");
+      return;
+    }
 
     present_.format = capabilities.formats[0];
     for (uint32_t i = 0; i < capabilities.formatCount; ++i) {
@@ -894,17 +900,16 @@ void Graphics::PresentInternal(URGE_EXCEPT) {
       present_.configured = false;
       profiler_->EndRecord();
       return;
-    case wgpu::SurfaceGetCurrentTextureStatus::Error:
+    default:
+      profiler_->EndRecord();
       exception_state.Throw(ExceptionState::kRGSSError,
                             "failed to acquire surface texture.");
       return;
-    default:  // wgpu-native can return extensions such as Occluded.
-      break;
   }
 
-  // An occluded Metal window has no drawable. Do not pass a null texture to
-  // wgpu-native; keep pacing the loop until the window becomes visible again.
+  // There is nothing to render if the window has no drawable.
   if (!surface_texture.texture) {
+    profiler_->EndRecord();
 #if defined(URGE_RUNNER_POLL)
     limiter_.Wait(frame_begin_tick_);
 #endif
@@ -984,7 +989,7 @@ void Graphics::PresentInternal(URGE_EXCEPT) {
 #if defined(OS_EMSCRIPTEN)
   const bool presented = true;
 #else
-  const bool presented = surface.Present();
+  const bool presented = surface.Present() == wgpu::Status::Success;
 #endif
   if (presented) {
     const uint64_t now = SDL_GetPerformanceCounter();

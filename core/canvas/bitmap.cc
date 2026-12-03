@@ -147,17 +147,16 @@ std::vector<std::uint8_t> ReadTextureRegion(wgpu::Texture texture,
   CountSubmit(false);
   gpu.queue().Submit(1, &command);
 
-  WGPUBufferMapCallbackInfo map_callback = {};
-  map_callback.mode = WGPUCallbackMode_WaitAnyOnly;
-  map_callback.callback = [](WGPUMapAsyncStatus, WGPUStringView, void*, void*) {
-  };
-
-  auto future =
-      staging.MapAsync(wgpu::MapMode::Read, 0, byte_size, map_callback);
-  gpu.WaitAny(future);
+  const auto future = staging.MapAsync(
+      wgpu::MapMode::Read, 0, byte_size, wgpu::CallbackMode::WaitAnyOnly,
+      [](wgpu::MapAsyncStatus, wgpu::StringView) {});
+  if (!gpu.WaitAny(future))
+    return {};
 
   const auto* mapped_range = static_cast<const std::uint8_t*>(
       staging.GetConstMappedRange(0, byte_size));
+  if (!mapped_range)
+    return {};
   std::vector<std::uint8_t> pixels(static_cast<std::size_t>(pixel_pitch) *
                                    height);
   for (int32_t row = 0; row < height; ++row)
@@ -483,6 +482,11 @@ RefPtr<Color> Bitmap::GetPixel(URGE_EXCEPT, int32_t x, int32_t y) {
     memory_usage_.Set(OwnedResourceBytes());
   }
 
+  if (read_pixels_.empty()) {
+    read_serial_ = probe_serial_ = 0;
+    exception_state.Throw(ExceptionState::kGPUError, "bitmap readback failed");
+    return {};
+  }
   const std::uint8_t* pixel = read_pixels_.data();
   if (read_snapshot_) {
     const std::size_t offset =
@@ -583,12 +587,21 @@ RefPtr<Image> Bitmap::ToImage(URGE_EXCEPT) {
   if (!Disposable::Guard(exception_state))
     return {};
 
-  auto* data = SDL_CreateSurface(size_.x, size_.y, kInternalPixelFormat);
   AcquireHandle();
 
   const std::vector<std::uint8_t> pixels =
       ReadTextureRegion(texture_, 0, 0, size_.x, size_.y);
+  if (pixels.empty()) {
+    exception_state.Throw(ExceptionState::kGPUError, "bitmap readback failed");
+    return {};
+  }
 
+  auto* data = SDL_CreateSurface(size_.x, size_.y, kInternalPixelFormat);
+  if (!data) {
+    exception_state.Throw(ExceptionState::kRGSSError,
+                          "could not allocate bitmap image: {}", SDL_GetError());
+    return {};
+  }
   auto* target = static_cast<std::uint8_t*>(data->pixels);
   const std::size_t pixel_pitch = static_cast<std::size_t>(size_.x) * 4;
   for (int32_t y = 0; y < size_.y; ++y) {

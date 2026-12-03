@@ -1,5 +1,4 @@
-# Public Ruby GPU regressions. Deliberately do not call map_state or perform
-# successful buffer.write: those native entry points are deferred by request.
+# Public Ruby GPU regressions.
 $results = []
 $buffers = []
 WHOLE_MAP_SIZE = 0xffffffffffffffff
@@ -166,6 +165,26 @@ check('invalid map modes and usage fail before entering the C API') do
   expect_gpu_error { b.map_async(GPU::MAP_WRITE, 0, 8) }
   b = buffer(8, GPU::COPY_SRC)
   expect_gpu_error { b.read(0, 8) }
+end
+
+check('mapped writes reach the GPU and map_state follows unmap') do
+  # WebGPU BufferMapState: Unmapped = 1, Mapped = 3.
+  src = buffer(16, GPU::MAP_WRITE | GPU::COPY_SRC)
+  assert(src.map_state == 1, 'new buffer was not unmapped')
+  assert(src.map_async(GPU::MAP_WRITE, 0, 16), 'write mapping failed')
+  assert(src.map_state == 3, 'map_state did not report the active mapping')
+  src.write(8, PAYLOAD.byteslice(8, 8))
+  assert(src.map_state == 3, 'write did not preserve the explicit mapping')
+  src.unmap
+  assert(src.map_state == 1, 'map_state did not update after unmap')
+  src.write(0, PAYLOAD.byteslice(0, 8))
+  assert(src.map_state == 1, 'temporary write mapping was not released')
+
+  dst = buffer
+  encoder = GPU.create_command_encoder
+  encoder.copy_buffer_to_buffer(src, 0, dst, 0, 16)
+  GPU.queue.submit(encoder.finish)
+  assert(dst.read(0, 16) == PAYLOAD, 'mapped write data did not reach the GPU')
 end
 
 check('writes reject invalid ranges and read-only mappings') do
@@ -366,7 +385,6 @@ ensure
 end
 
 $buffers.each(&:destroy)
-$results << 'SKIP successful GPUBuffer#write and map_state: native backend implementation deferred'
 $results << 'ALL_OK' unless $results.any? { |line| line.start_with?('FAIL') }
 File.write('gpu-results.txt', $results.join("\n") + "\n")
 exit

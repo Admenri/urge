@@ -27,7 +27,7 @@
 
 #include "glm/vec2.hpp"
 #include "glm/vec4.hpp"
-#include "webgpu/webgpu_cpp.hpp"
+#include <webgpu/webgpu_cpp.h>
 
 namespace urge {
 

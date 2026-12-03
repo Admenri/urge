@@ -31,7 +31,7 @@
 #include <vector>
 
 #include "core/render/gpu_utils.h"
-#include "webgpu/webgpu_cpp.hpp"
+#include <webgpu/webgpu_cpp.h>
 
 namespace urge {
 

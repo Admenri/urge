@@ -30,7 +30,7 @@
 #include <vector>
 
 #include "core/common/definition.h"
-#include "webgpu/webgpu_cpp.hpp"
+#include <webgpu/webgpu_cpp.h>
 
 #include "core/common/object.h"
 #include "core/render/pipeline.h"

@@ -1,9 +1,9 @@
 # macOS native Metal runner
 
-The macOS app and standalone executable use wgpu-native’s Metal backend and
+The macOS app and standalone executable use Dawn’s Metal backend and
 an SDL Cocoa window. The deployment target is macOS 13.3.
 
-Build tools: Xcode, CMake 3.30+, Ninja, Rust, Python 3.12+.
+Build tools: Xcode, CMake 3.30+, Ninja, Python 3.12+.
 Homebrew libraries and pkg-config are not required. Tools may be installed
 by any method; they are not needed to run the resulting executable.
 
@@ -36,12 +36,10 @@ No demo is bundled, and the app does not write to its signed contents.
 The default output directory is `build/macos-native`, targeting macOS 13.3.
 Set `URGE_MACOS_DEPLOYMENT_TARGET` to select another target, or
 `URGE_NATIVE_BUILD_DIR` to use a separate build directory. Changing targets
-automatically discards stale dependency probes. All dependency libraries and the Rust backend are
+automatically discards stale dependency probes. All dependency libraries and Dawn are
 rebuilt with the selected target. Availability diagnostics
 are errors, and the final audit also checks deployment records inside static
-archives. The current arm64 build passes the graphics and dependency
-integration tests on macOS 26.6.2. It has not yet been run on macOS 13.3; these
-checks cannot replace testing on that system. The 13.3 floor comes from the
+archives. These checks do not replace runtime testing on macOS 13.3. The 13.3 floor comes from the
 system libc++ floating-point formatting used by `std::format`.
 
 The executable reads `Game.ini` and game files from its own directory. To run

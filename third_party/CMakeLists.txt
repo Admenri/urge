@@ -309,15 +309,24 @@ include(cmake/opusfile.cmake)
 
 add_subdirectory(miniaudio)
 
-# The web build's WebGPU implementation, before anything asks for its header:
-# webgpu-cpp generates the C++ wrapper from it at configure time.
+# Each implementation supplies its matching C and C++ WebGPU headers.
+add_library(urge-webgpu INTERFACE)
 if(EMSCRIPTEN)
   include(cmake/emdawnwebgpu.cmake)
+else()
+  if(MSVC)
+    # Abseil chooses its own runtime; match URGE's static CRT.
+    set(ABSL_MSVC_STATIC_RUNTIME ON)
+  endif()
+  add_subdirectory(dawn EXCLUDE_FROM_ALL)
+  target_link_libraries(urge-webgpu INTERFACE dawn::webgpu_dawn)
+  foreach(backend D3D11 D3D12 METAL VULKAN DESKTOP_GL OPENGLES)
+    if(DAWN_ENABLE_${backend})
+      target_compile_definitions(urge-webgpu INTERFACE URGE_DAWN_${backend}=1)
+    endif()
+  endforeach()
 endif()
-
-add_subdirectory(webgpu-cpp)
 add_subdirectory(imgui)
-add_subdirectory(wgpu-cmake)
 
 # The interpreter.  It is always the CRuby in third_party/ruby -- there is no
 # other source for `ruby-static` -- and this is the only place it is compiled.

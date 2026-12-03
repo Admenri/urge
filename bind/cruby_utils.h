@@ -17,6 +17,8 @@
 
 #undef DrawText
 #undef ERROR
+// Ruby's Windows remapping of access() collides with Dawn's C++ initializer.
+#undef access
 
 #include "core/common/exception.h"
 #include "core/common/logger.h"

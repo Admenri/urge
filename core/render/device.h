@@ -29,7 +29,7 @@
 
 #include "SDL3/SDL_video.h"
 #include "core/common/definition.h"
-#include "webgpu/webgpu_cpp.hpp"
+#include <webgpu/webgpu_cpp.h>
 
 #include "core/common/object.h"
 
@@ -74,7 +74,7 @@ class GPUDevice : public Singleton<GPUDevice> {
 
   uint64_t surface_generation() const { return surface_generation_; }
 
-  void WaitAny(wgpu::Future future);
+  bool WaitAny(wgpu::Future future);
 
  private:
   bool CreateSurfaceFromWindow();

@@ -22,11 +22,12 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 API = runpy.run_path(str(ROOT / "bind/gen_api_json.py"))
 GLUE = runpy.run_path(str(ROOT / "bind/generate_binding.py"))
-WEBGPU = ROOT / "third_party/wgpu-cmake/wgpu-native/ffi/webgpu-headers/webgpu.h"
+WEBGPU = ROOT / "third_party/dawn/gen/include/dawn/webgpu.h"
 
 # Independent inventory of existing non-GPU constants and the new public
 # selectors. Names and values must survive both cold and incremental generation.
 EXPECTED = {
+    "IOStream": {"SEEK_SET": 0, "SEEK_CUR": 1, "SEEK_END": 2},
     "NetworkEvent": {"OPEN": 0, "MESSAGE": 1, "CLOSE": 2, "ERROR": 3},
     "WebSocket": {"CONNECTING": 0, "OPEN": 1, "CLOSING": 2, "CLOSED": 3},
     "Mouse": {"LEFT": 1, "MIDDLE": 2, "RIGHT": 3, "X1": 4, "X2": 5},
@@ -285,10 +286,23 @@ class ProjectConstantTests(unittest.TestCase):
             mirrored.setdefault(kind, set()).add(member)
         # MAP_READ / MAP_WRITE already serve both map mode and buffer usage.
         mirrored["BufferUsage"].update(("MapRead", "MapWrite"))
+        # Native Dawn also declares extensions that are not part of URGE's Ruby API.
+        dawn_extensions = {
+            "BufferUsage": {"TexelBuffer"},
+            "TextureUsage": {"StorageAttachment"},
+            "LoadOp": {"ExpandResolveTexture"},
+            "VertexFormat": {"Snorm10_10_10_2"},
+            "TextureFormat": {"OpaqueYCbCrAndroid", "R8BG8A8Triplanar420Unorm"} | {
+                f"{layout}Biplanar{subsampling}Unorm"
+                for layout in ("R8BG8", "R10X6BG10X6")
+                for subsampling in (420, 422, 444)
+            },
+            "TextureAspect": {"Plane0Only", "Plane1Only", "Plane2Only"},
+        }
         for kind, actual in mirrored.items():
             with self.subTest(enum=kind):
                 expected = {member for owner, member in values if owner == kind}
-                expected -= {"Force32", "BindingNotUsed"}
+                expected -= {"Force32", "BindingNotUsed"} | dawn_extensions.get(kind, set())
                 self.assertEqual(actual, expected)
         self.assertEqual(len(gpu["constants"]), 276)
         expected = gpu_expectations(gpu)

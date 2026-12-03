@@ -114,7 +114,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--engine", type=Path, required=True)
     parser.add_argument("--output", type=Path, default=ROOT / "build/audio-integration")
-    parser.add_argument("--backend", default="opengl")
+    parser.add_argument("--backend", default="")
     args = parser.parse_args()
     engine = args.engine.resolve(strict=True)
     args.output.mkdir(parents=True, exist_ok=True)

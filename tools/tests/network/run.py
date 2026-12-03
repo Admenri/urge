@@ -222,7 +222,7 @@ def main() -> int:
     parser.add_argument("--engine", type=Path, required=True)
     parser.add_argument("--output", type=Path, default=Path("build/network-integration"))
     parser.add_argument("--rgss", type=int, nargs="+", choices=(1, 2, 3), default=(1, 2, 3))
-    parser.add_argument("--backend", default="opengl")
+    parser.add_argument("--backend", default="")
     parser.add_argument("--timeout", type=float, default=60)
     args = parser.parse_args()
     if not 0 < args.timeout <= 300 or any(c in args.backend for c in "\r\n"):

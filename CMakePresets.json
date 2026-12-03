@@ -31,7 +31,7 @@
     {
       "name": "linux-amd64",
       "displayName": "Linux amd64 (native)",
-      "description": "Native x86_64 Linux build with bundled CRuby and wgpu-native (Vulkan / OpenGL). Requires a C++20 compiler with std::format, Ninja, NASM, libclang and SDL / OpenSSL development packages; see app/platform/linux/README.md. Run inside Linux or WSL2, not the Windows host.",
+      "description": "Native x86_64 Linux build with bundled CRuby and Dawn (Vulkan / OpenGL). Requires a C++20 compiler with std::format, Ninja, NASM and SDL / OpenSSL development packages; see app/platform/linux/README.md. Run inside Linux or WSL2, not the Windows host.",
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/build/${presetName}",
       "condition": {
@@ -57,7 +57,7 @@
     {
       "name": "android-arm64",
       "displayName": "Android arm64-v8a (NDK)",
-      "description": "Cross-compiles the engine for Android (URGE_RUNNER_MODEL defaults to poll here: the engine owns the loop, which also keeps ART happy about the stack). The NDK is found by cmake/android.toolchain.cmake ($ANDROID_NDK_HOME, or the SDK's ndk/ directory), so nothing machine specific is recorded here. Game becomes libmain.so and is copied into android/app/src/main/jniLibs/arm64-v8a after the build, where the Gradle project packages it; the game's own files are read out of the APK's assets/ at first launch. Needs the aarch64-linux-android Rust target for wgpu-native. API 28 is the floor, and the APK's minSdk matches it.",
+      "description": "Cross-compiles the engine for Android (URGE_RUNNER_MODEL defaults to poll here: the engine owns the loop, which also keeps ART happy about the stack). The NDK is found by cmake/android.toolchain.cmake ($ANDROID_NDK_HOME, or the SDK's ndk/ directory), so nothing machine specific is recorded here. Game becomes libmain.so and is copied into android/app/src/main/jniLibs/arm64-v8a after the build, where the Gradle project packages it; the game's own files are read out of the APK's assets/ at first launch. API 28 is the floor, and the APK's minSdk matches it.",
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/build/${presetName}",
       "toolchainFile": "${sourceDir}/cmake/android.toolchain.cmake",
@@ -73,7 +73,7 @@
     {
       "name": "android-x86_64",
       "displayName": "Android x86_64 (NDK, emulator)",
-      "description": "The same build for x86_64 emulator images, which is what a machine without an arm64 device has to test on. Output goes to android/app/src/main/jniLibs/x86_64 and is packaged into the same APK as the arm64 build, so one APK runs on both. Needs the x86_64-linux-android Rust target for wgpu-native.",
+      "description": "The same build for x86_64 emulator images, which is what a machine without an arm64 device has to test on. Output goes to android/app/src/main/jniLibs/x86_64 and is packaged into the same APK as the arm64 build, so one APK runs on both.",
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/build/${presetName}",
       "toolchainFile": "${sourceDir}/cmake/android.toolchain.cmake",

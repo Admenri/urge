@@ -500,30 +500,17 @@ bool GPUBuffer::MapAsync(URGE_EXCEPT,
   // boundary: ensure earlier writes reach the GPU before waiting for the map.
   GPUDevice::Get().queue().Submit(0, nullptr);
   auto result = std::make_shared<BufferMapResult>();
-  WGPUBufferMapCallbackInfo info = {};
-  info.mode = WGPUCallbackMode_AllowProcessEvents;
-  // The callback owns a shared reference, not a pointer to a stack local. A
-  // backend that fails to complete WaitAny must not later write into dead
-  // stack.
-  info.userdata1 = new std::shared_ptr<BufferMapResult>(result);
-  info.callback = [](WGPUMapAsyncStatus status, WGPUStringView message,
-                     void* userdata1, void*) {
-    std::unique_ptr<std::shared_ptr<BufferMapResult>> owner(
-        static_cast<std::shared_ptr<BufferMapResult>*>(userdata1));
-    auto& state = **owner;
-    state.success = status == WGPUMapAsyncStatus_Success;
-    if (message.data)
-      state.message.assign(message.data,
-                           message.length == WGPU_STRLEN
-                               ? std::char_traits<char>::length(message.data)
-                               : message.length);
-    state.completed.store(true, std::memory_order_release);
-  };
-  wgpu::Future future = buffer_.MapAsync(static_cast<wgpu::MapMode>(mode),
-                                         static_cast<std::size_t>(offset),
-                                         static_cast<std::size_t>(size), info);
-  GPUDevice::Get().WaitAny(future);
-  if (!result->completed.load(std::memory_order_acquire)) {
+  // Retain the result in the callback in case the wait fails before delivery.
+  const auto future = buffer_.MapAsync(
+      static_cast<wgpu::MapMode>(mode), static_cast<std::size_t>(offset),
+      static_cast<std::size_t>(size), wgpu::CallbackMode::WaitAnyOnly,
+      [result](wgpu::MapAsyncStatus status, wgpu::StringView message) {
+        result->success = status == wgpu::MapAsyncStatus::Success;
+        result->message = std::string_view(message);
+        result->completed.store(true, std::memory_order_release);
+      });
+  if (!GPUDevice::Get().WaitAny(future) ||
+      !result->completed.load(std::memory_order_acquire)) {
     buffer_.Unmap();
     exception_state.Throw(ExceptionState::kGPUError,
                           "buffer mapping did not complete");
@@ -614,12 +601,14 @@ void GPUBuffer::Write(URGE_EXCEPT, uint64_t offset, std::string data) {
                           "the active buffer mapping is read-only");
     return;
   }
-  // Keep this entry point unchanged: support in the current native backend is
-  // deliberately deferred until the WebGPU implementation is replaced.
-  buffer_.WriteMappedRange(static_cast<std::size_t>(offset), data.data(),
-                           data.size());
+  const auto status = buffer_.WriteMappedRange(
+      static_cast<std::size_t>(offset), data.data(), data.size());
   if (owns_mapping)
     Unmap();
+  if (status != wgpu::Status::Success) {
+    exception_state.Throw(ExceptionState::kGPUError,
+                          "buffer mapped range could not be written");
+  }
 }
 
 RefPtr<GPUTextureView> GPUTexture::CreateView(

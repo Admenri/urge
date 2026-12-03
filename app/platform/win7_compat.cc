@@ -1,6 +1,6 @@
 // Windows 7 compatibility link hooks.
 //
-// The static CRT, the static C++ library, SDL and the Rust parts of wgpu
+// The static CRT, the static C++ library and SDL
 // import a handful of functions that only exist from Windows 8 on.  Windows 7
 // refuses to load the process before main() runs because those imports cannot
 // be resolved:

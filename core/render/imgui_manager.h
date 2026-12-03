@@ -28,7 +28,7 @@
 
 #include "SDL3/SDL_events.h"
 #include "SDL3/SDL_video.h"
-#include "webgpu/webgpu_cpp.hpp"
+#include <webgpu/webgpu_cpp.h>
 
 #include "core/common/object.h"
 #include "core/input/input.h"

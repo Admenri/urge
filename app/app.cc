@@ -274,7 +274,11 @@ void Shutdown(AppState& state) {
   urge::IOService::Reset(nullptr);
   state.config = nullptr;
 
-  urge::SetLogSink(nullptr, nullptr);
+  {
+    // Backend diagnostics can still be emitted by native worker threads.
+    std::lock_guard lock(urge::logger_detail::WriteMutex());
+    urge::SetLogSink(nullptr, nullptr);
+  }
   if (g_log_stream) {
     SDL_CloseIO(g_log_stream);
     g_log_stream = nullptr;
@@ -423,13 +427,16 @@ bool Initialize(AppState& state,
 #if !defined(OS_EMSCRIPTEN)
   state.log_path = state.base_dir + "/" + state.app + ".log";
   g_log_stream = SDL_IOFromFile(state.log_path.c_str(), "w");
+  {
+    std::lock_guard lock(urge::logger_detail::WriteMutex());
 #if defined(_WIN32)
-  // Capture startup lines even when the directory refuses the file mirror.
-  urge::SetLogSink(&WriteStartupLogFile, g_log_stream);
+    // Capture startup lines even when the directory refuses the file mirror.
+    urge::SetLogSink(&WriteStartupLogFile, g_log_stream);
 #else
-  if (g_log_stream)
-    urge::SetLogSink(&WriteLogFile, g_log_stream);
+    if (g_log_stream)
+      urge::SetLogSink(&WriteLogFile, g_log_stream);
 #endif
+  }
 #if defined(_WIN32)
   /* The crash report names the log beside the dump: one is the story up to the
      last frame, the other is where it ended. */

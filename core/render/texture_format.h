@@ -25,7 +25,7 @@
 #include <string>
 #include <string_view>
 
-#include "webgpu/webgpu_cpp.hpp"
+#include <webgpu/webgpu_cpp.h>
 
 namespace urge {
 

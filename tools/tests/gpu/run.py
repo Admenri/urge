@@ -20,7 +20,7 @@ def main() -> int:
     parser.add_argument("--engine", type=Path, required=True)
     parser.add_argument("--output", type=Path, default=Path("build/gpu-integration"))
     parser.add_argument("--rgss", type=int, nargs="+", choices=(1, 2, 3), default=(1, 2, 3))
-    parser.add_argument("--backend", default="opengl")
+    parser.add_argument("--backend", default="")
     parser.add_argument("--timeout", type=float, default=60)
     args = parser.parse_args()
     if not 0 < args.timeout <= 300 or any(c in args.backend for c in "\r\n"):
@@ -62,6 +62,12 @@ def main() -> int:
         log = directory / "Game.log"
         text = log.read_text(encoding="utf-8", errors="replace") if log.exists() else ""
         print(result, end="", flush=True)
+        if args.backend:
+            actual = next((line.rsplit("[GPU] Backend: ", 1)[1]
+                           for line in text.splitlines() if "[GPU] Backend: " in line), "")
+            if actual.lower().replace(" ", "") != args.backend.lower():
+                result += "FAIL requested backend was not selected\n"
+                print(f"FAIL requested {args.backend}; selected {actual or 'no backend'}", flush=True)
         if "[GPU] validation/device error" not in text or not (directory / "validation-recovered.txt").exists():
             result += "FAIL GPU validation callback/recovery was not exercised\n"
             print("FAIL GPU validation callback/recovery was not exercised", flush=True)

@@ -71,28 +71,17 @@ if(NOT EMSCRIPTEN)
   target_link_libraries(urge-core PUBLIC Threads::Threads)
 endif()
 
-# The shaders are WGSL, which both wgpu backends parse themselves: no GLSL front
-# end, no SPIR-V reflector, and nothing reads the shaders at build time.
+# Dawn (native) and the browser (Emscripten) compile WGSL at runtime.
 target_link_libraries(urge-core PUBLIC
   glm
   ${URGE_SDL_TARGET}
   SDL3_image::SDL3_image-static
   physfs-static
-  webgpu-cpp-header
-  webgpu_wgpu
+  urge-webgpu
   imgui-docking
   miniaudio)
 
-target_link_libraries(urge-core PRIVATE urge-monocypher)
-
-target_link_libraries(urge-core PRIVATE urge-ini-encoding)
-
-# wgpu-native's own extensions -- `wgpuDevicePoll`, `WGPUInstanceExtras`,
-# `wgpu.h` -- which the web build does not have: there the same C API is
-# implemented by emdawnwebgpu.
-if(NOT EMSCRIPTEN)
-  target_compile_definitions(urge-core PUBLIC WEBGPU_BACKEND_WGPU=1)
-endif()
+target_link_libraries(urge-core PRIVATE urge-monocypher urge-ini-encoding)
 
 if(URGE_ENABLE_VIDEO)
   target_link_libraries(urge-core PUBLIC dav1d libwebm)

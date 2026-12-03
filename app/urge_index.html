@@ -191,15 +191,6 @@
       requestAnimationFrame(watchCanvasSize);
     }
     requestAnimationFrame(watchCanvasSize);
-
-    // wgpu-native's Emscripten backend renders through Emscripten's EGL, which
-    // always binds to the module canvas.  `Module.canvas` therefore has to be
-    // set before the runtime starts, and the surface the engine creates from
-    // `#canvas` has to name this very element.
-    canvasElement.addEventListener("webglcontextlost", (e) => {
-      alert('WebGL context lost. You will need to reload the page.');
-      e.preventDefault();
-    }, false);
   </script>
   {{{ SCRIPT }}}
 </body>

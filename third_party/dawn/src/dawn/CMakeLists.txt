@@ -1,0 +1,206 @@
+# Copyright 2020 The Dawn & Tint Authors
+#
+# Redistribution and use in source and binary forms, with or without
+# modification, are permitted provided that the following conditions are met:
+#
+# 1. Redistributions of source code must retain the above copyright notice, this
+#    list of conditions and the following disclaimer.
+#
+# 2. Redistributions in binary form must reproduce the above copyright notice,
+#    this list of conditions and the following disclaimer in the documentation
+#    and/or other materials provided with the distribution.
+#
+# 3. Neither the name of the copyright holder nor the names of its
+#    contributors may be used to endorse or promote products derived from
+#    this software without specific prior written permission.
+#
+# THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+# AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+# IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+# DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+# FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+# DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+# SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+# CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+# OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+# OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+###############################################################################
+# Dawn version
+#   Code generators have been pre-run: outputs are committed under
+#   ${DAWN_BUILD_GEN_DIR} and listed in cmake/PregenOutputs.cmake.
+###############################################################################
+
+dawn_add_library(
+    dawn_version
+    HEADER_ONLY
+    UTILITY_TARGET dawn_internal_config
+    HEADERS
+        ${DAWN_VERSION_AUTOGEN_HEADERS}
+    DEPENDS
+        dawn_public_config
+)
+
+###############################################################################
+# Dawn headers
+###############################################################################
+
+dawn_add_library(
+    dawn_headers
+    HEADER_ONLY
+    UTILITY_TARGET dawn_internal_config
+    HEADERS
+        "${DAWN_INCLUDE_DIR}/webgpu/webgpu.h"
+        ${DAWN_HEADERS_GEN_HEADERS}
+    DEPENDS
+        dawn_public_config
+)
+
+if(BUILD_SHARED_LIBS)
+  target_compile_definitions(dawn_headers INTERFACE "WGPU_SHARED_LIBRARY")
+endif()
+
+add_library(webgpu_c ALIAS dawn_headers)
+
+###############################################################################
+# Dawn C++ headers
+###############################################################################
+
+dawn_add_library(
+    dawncpp_headers
+    HEADER_ONLY
+    UTILITY_TARGET dawn_internal_config
+    HEADERS
+        "${DAWN_INCLUDE_DIR}/webgpu/webgpu_cpp.h"
+        "${DAWN_INCLUDE_DIR}/webgpu/webgpu_cpp_print.h"
+        "${DAWN_INCLUDE_DIR}/webgpu/webgpu_enum_class_bitmasks.h"
+        ${DAWNCPP_HEADERS_GEN_HEADERS}
+    DEPENDS
+        dawn::dawn_headers
+)
+
+add_library(dawncpp ALIAS dawncpp_headers)
+add_library(webgpu_cpp ALIAS dawncpp_headers)
+set(cpp_modules_includes "${DAWN_BUILD_GEN_DIR}/include")
+
+# Dawn c++20 Module Interface
+if(DAWN_SUPPORTS_CXX_MODULES)
+  add_library(dawncpp_module OBJECT)
+  add_library(dawn::cpp_module ALIAS dawncpp_module)
+  target_sources(dawncpp_module PUBLIC
+    FILE_SET  dawncpp_modules
+    TYPE      CXX_MODULES
+    BASE_DIRS "${DAWN_BUILD_GEN_DIR}"
+    FILES     "${DAWNCPP_MODULES_GEN_SOURCES}"
+  )
+  target_include_directories(dawncpp_module PRIVATE
+    "$<BUILD_INTERFACE:${cpp_modules_includes}>"
+    "$<BUILD_INTERFACE:${DAWN_INCLUDE_DIR}>"
+    "$<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>"
+  )
+  add_dependencies(dawncpp_module webgpu_cpp webgpu_c)
+  get_target_property(webgpu_cpp_ALIASED webgpu_cpp ALIASED_TARGET)
+  target_link_libraries(${webgpu_cpp_ALIASED} INTERFACE dawncpp_module)
+
+  # Use toplevel compile configuration for the interface
+  # to avoid -Wmodule-file-config-mismatch
+  # See https://gitlab.kitware.com/cmake/cmake/-/work_items/27597
+  set_target_properties(dawncpp_module PROPERTIES
+    CXX_STANDARD    ${DAWN_TOPLEVEL_CXX_STANDARD}
+    CXX_EXTENSIONS  ${DAWN_TOPLEVEL_CXX_EXTENSIONS}
+  )
+  target_compile_features(dawncpp_module PUBLIC cxx_std_20)
+
+  set_property(TARGET dawncpp_module PROPERTY EXPORT_NAME cpp_module)
+
+  install(TARGETS dawncpp_module
+    EXPORT DawnTargets
+    FILE_SET dawncpp_modules
+    DESTINATION "."
+  )
+endif()
+
+###############################################################################
+# Dawn projects
+###############################################################################
+
+add_subdirectory(partition_alloc)
+add_subdirectory(common)
+add_subdirectory(utils)
+add_subdirectory(platform)
+add_subdirectory(native)
+
+###############################################################################
+# libdawn_proc
+###############################################################################
+
+dawn_add_library(
+  dawn_proc
+  UTILITY_TARGET dawn_internal_config
+  HEADERS
+    "${DAWN_INCLUDE_DIR}/dawn/dawn_thread_dispatch_proc.h"
+    "${DAWN_INCLUDE_DIR}/dawn/dawn_proc.h"
+  SOURCES
+    "${DAWNPROC_GEN_SOURCES}"
+  DEPENDS
+    dawn::dawn_headers
+  PRIVATE_DEPENDS
+    dawn::dawn_common
+)
+target_compile_definitions(dawn_proc PRIVATE "WGPU_IMPLEMENTATION")
+
+###############################################################################
+# Other generated files (upstream header)
+###############################################################################
+
+add_custom_target(webgpu_headers_gen
+    DEPENDS ${WEBGPU_HEADERS_GEN_HEADERS}
+)
+
+###############################################################################
+# Upstream WebGPU C++ headers
+#   Pairs with the webgpu.h of whichever implementation is targeted
+###############################################################################
+
+set(WEBGPU_UPSTREAM_GEN_DIR
+    "${DAWN_BUILD_GEN_DIR}/include/webgpu_upstream")
+
+# Needed alongside the generated headers
+add_custom_command(
+    OUTPUT
+        "${WEBGPU_UPSTREAM_GEN_DIR}/webgpu/webgpu_enum_class_bitmasks.h"
+    DEPENDS
+        "${DAWN_INCLUDE_DIR}/webgpu/webgpu_enum_class_bitmasks.h"
+    COMMAND ${CMAKE_COMMAND} -E copy
+        "${DAWN_INCLUDE_DIR}/webgpu/webgpu_enum_class_bitmasks.h"
+        "${WEBGPU_UPSTREAM_GEN_DIR}/webgpu/webgpu_enum_class_bitmasks.h"
+)
+set(WEBGPU_UPSTREAM_CPP_HEADERS
+    "${WEBGPU_UPSTREAM_GEN_DIR}/webgpu/webgpu_cpp.h"
+    "${WEBGPU_UPSTREAM_GEN_DIR}/webgpu/webgpu_cpp_chained_struct.h"
+    "${WEBGPU_UPSTREAM_GEN_DIR}/webgpu/webgpu_cpp_print.h"
+    "${WEBGPU_UPSTREAM_GEN_DIR}/webgpu/webgpu_enum_class_bitmasks.h"
+)
+
+add_custom_target(webgpu_upstream_cpp_headers_gen ALL
+    DEPENDS "${WEBGPU_UPSTREAM_GEN_DIR}/webgpu/webgpu_enum_class_bitmasks.h"
+)
+add_dependencies(webgpu_upstream_cpp_headers_gen webgpu_headers_gen)
+
+add_library(webgpu_upstream_cpp_headers INTERFACE)
+add_library(dawn::webgpu_upstream_cpp_headers
+    ALIAS webgpu_upstream_cpp_headers)
+# BEFORE so this flavor wins over Dawn's webgpu/webgpu_cpp.h
+target_include_directories(webgpu_upstream_cpp_headers BEFORE INTERFACE
+    "$<BUILD_INTERFACE:${WEBGPU_UPSTREAM_GEN_DIR}>"
+    "$<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}/webgpu_upstream>"
+)
+
+target_link_libraries(webgpu_upstream_cpp_headers INTERFACE dawn_public_config)
+add_dependencies(webgpu_upstream_cpp_headers webgpu_upstream_cpp_headers_gen)
+
+if (DAWN_ENABLE_INSTALL)
+    install(TARGETS webgpu_upstream_cpp_headers EXPORT DawnTargets)
+    install(FILES ${WEBGPU_UPSTREAM_CPP_HEADERS}
+        DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/webgpu_upstream/webgpu")
+endif ()

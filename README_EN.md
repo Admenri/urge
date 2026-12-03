@@ -22,7 +22,7 @@ WebGPU is the single rendering backend. The 2D screen and 3D world share one dev
 | --- | --- |
 | **RGSS compatibility** | RGSS1 / RGSS2 / RGSS3; the version is detected from the `RGSS` field in `Game.ini` or from the script archive extension (`.rxdata` / `.rvdata` / `.rvdata2`); `Window` / `Tilemap` map to the XP or VX implementation; the per-version `RPG` compatibility modules are built in; [Legacy Ruby behavior compatibility](bind/legacy-ruby-compat/README.md) |
 | **Script runtime** | Embedded CRuby 4.0.0; executes Marshal + zlib script archives directly, with no external Ruby installation; provides `rgss_main` / `rgss_stop` / `RGSSError` / `RGSSReset` and the usual RGSS entry points |
-| **Rendering** | WebGPU (wgpu-native on native platforms, the browser's WebGPU on the web); WGSL shaders and custom `Effect` passes; per-frame vertex batching and a uniform pool; logical resolution decoupled from physical pixels for high-DPI displays |
+| **Rendering** | WebGPU (Dawn on native platforms, the browser's WebGPU on the web); WGSL shaders and custom `Effect` passes; per-frame vertex batching and a uniform pool; logical resolution decoupled from physical pixels for high-DPI displays |
 | **2D** | `Bitmap` (Blt, gradients, text, pixel access), `Sprite`, `Plane`, `Viewport`, `WindowXP` / `WindowVX`, `TilemapXP` / `TilemapVX`, `Geometry`, `Animation`, sprite batching, 2D cameras |
 | **3D** | `Node3D` scene graph, perspective / orthographic cameras, `Light3D` with shadows, glTF model loading, skeletal skinning, animation stacks and state machines, PBR-style materials, `RenderGraph3D`, render targets and compute passes, `World3D` composited with 2D |
 | **Direct GPU access** | The `GPU` module exposes WebGPU buffers, textures, samplers, shaders, bind groups, render / compute pipelines and command encoding directly to Ruby |
@@ -38,11 +38,11 @@ WebGPU is the single rendering backend. The 2D screen and 3D world share one dev
 
 | Platform | Output | Graphics backend | Notes |
 | --- | --- | --- | --- |
-| Windows 10 1809+ (x64) | `Game.exe` | D3D12 by default; Vulkan / OpenGL and others selectable | Full feature set; video and networking on by default |
+| Windows 10 1809+ (x64) | `Game.exe` | Dawn → D3D12 / D3D11 / Vulkan (automatic or selectable) | Full feature set; video and networking on by default |
 | WebAssembly (WebGPU-capable browser) | `Game.html` + `Game.wasm` | Browser WebGPU | Video off by default; networking available |
 | Android 9+ (API 28, arm64-v8a / x86_64) | APK | Vulkan 1.1 | Video and networking on by default; TLS via the vendored mbedTLS |
-| MacOS >= 13.3 (Apple Silicon) | `Game` (Mach-O executable) / `URGE.app` (App package) | wgpu-native → Metal | Experimental |
-| Linux (amd64, glibc 2.28+) | `Game` (ELF) / `urge-linux-amd64.tar.gz` | wgpu-native → Vulkan / OpenGL; X11 / Wayland | Video and networking on by default; |
+| MacOS >= 13.3 (Apple Silicon) | `Game` (Mach-O executable) / `URGE.app` (App package) | Dawn → Metal | Experimental |
+| Linux (amd64, glibc 2.28+) | `Game` (ELF) / `urge-linux-amd64.tar.gz` | Dawn → Vulkan / OpenGL; X11 / Wayland | Video and networking on by default; |
 
 ### Ruby Script API
 
@@ -80,19 +80,17 @@ Tools needed on every platform:
 | Tool | Requirement |
 | --- | --- |
 | CMake | ≥ 3.30; the Windows preset uses the `Visual Studio 18 2026` generator, so it needs a CMake release that supports it (a recent 4.x) |
-| Python | 3.x, with `python` / `python3` / `py` on `PATH` (generates the Ruby bindings at configure time; also indexes web assets).  `jinja2` is needed as well for the WebGPU C++ header: `pip install -r requirements.txt` |
+| Python | 3.x, with `python` / `python3` / `py` on `PATH` (generates Ruby bindings, builds Dawn’s SPIR-V tools, and indexes web assets) |
 | Git | Needed to fetch the submodules |
 | C++ compiler | C++20 support |
-| Rust | Stable toolchain. Required for wgpu-native on desktop and Android; not needed for the web build (it uses the browser's WebGPU) |
-| Network | The first configure downloads Corrosion and compiles the Rust dependencies |
 
 Platform-specific requirements:
 
 | Platform | Install |
 | --- | --- |
-| **Windows** | Visual Studio 2026 (generator `Visual Studio 18 2026`) with the "Desktop development with C++" workload (MSVC x64 + Windows SDK); Rust target `x86_64-pc-windows-msvc` |
+| **Windows** | Visual Studio 2026 (generator `Visual Studio 18 2026`) with the "Desktop development with C++" workload (MSVC x64 + Windows SDK) |
 | **Web** | Emscripten SDK (run `emsdk_env`, or set `EMSDK` / `EMSCRIPTEN`); Ninja |
-| **Android** | Android SDK (Platform 37, Build-Tools 36.0.0) and NDK; JDK 17 or newer; Rust targets `aarch64-linux-android` and `x86_64-linux-android`; Ninja |
+| **Android** | Android SDK (Platform 37, Build-Tools 36.0.0) and NDK; JDK 17 or newer; Ninja |
 
 > Android devices need Vulkan 1.1; the minimum Android version is 9 (API 28).
 
@@ -164,12 +162,6 @@ Then open `http://localhost:8000/Game.html`.
 
 ### 2.5 Android (arm64-v8a / x86_64)
 
-Add the Rust cross-compilation targets first:
-
-```bash
-rustup target add aarch64-linux-android x86_64-linux-android
-```
-
 Build the native libraries (choose the ABIs you need):
 
 ```bash
@@ -197,13 +189,11 @@ Release builds need signing parameters (`urgeStoreFile`, `urgeStorePassword`, `u
 
 ### 2.6 Linux (amd64 / WSL2)
 
-Install CMake ≥ 3.30, GCC ≥ 13 (with `std::format`), stable Rust, Ninja, NASM,
-libclang and the SDL / OpenSSL development dependencies, then:
+Install CMake ≥ 3.30, GCC ≥ 13 (with `std::format`), Ninja, NASM, and the SDL / OpenSSL development dependencies, then:
 
 ```sh
 python3 -m venv build/linux-tools
 . build/linux-tools/bin/activate
-python -m pip install -r requirements.txt
 cmake --preset linux-amd64
 cmake --build --preset linux-amd64 --parallel 4
 ```
@@ -211,7 +201,7 @@ cmake --build --preset linux-amd64 --parallel 4
 The local output is `build/linux-amd64/app/Game`; CI packages the executable and
 license notices as `urge-linux-amd64.tar.gz`.
 Place `Game` beside the game's `Game.ini` and run it. Both X11 and Wayland are
-supported; Vulkan is preferred, with `[GFX] Backend=opengl` available. Windows
+supported; Dawn prefers a core adapter (typically Vulkan); `[GFX] Backend=opengl` selects compatibility mode. Windows
 users run these commands inside WSL2 and use WSLg for the display. Release
 binaries use  AlmaLinux 8 (glibc 2.28); build locally on older distributions.
 
@@ -367,7 +357,7 @@ Additional notes:
 | `URGE_BUILD_ACS_PACK` | `ON` | Build the `.acs` container packer when `admenri/` is present |
 | `URGE_EMSDK` / `URGE_ANDROID_NDK` | auto-detected | Explicit Emscripten SDK / Android NDK paths |
 
-> `URGE_WIN7_COMPAT` removes only the Win8+ API dependencies in the import table; Windows 7 has no D3D12, so the graphics backend still needs Vulkan / OpenGL drivers.
+> `URGE_WIN7_COMPAT` only handles certain Win8+ imports; it does not make Dawn’s graphics backends supported on Windows 7.
 
 > The Android NDK has no OpenSSL to link against, so the Android network build uses the vendored mbedTLS as libcurl's TLS backend and reads the system certificate directory `/system/etc/security/cacerts`; Windows uses Schannel and other desktop platforms use the system OpenSSL. When the video and network subsystems are built out, the corresponding Ruby modules still exist and raise on use, so the script API stays the same on every platform.
 
@@ -382,13 +372,12 @@ The following dependencies are Git submodules and must be fetched with the sourc
 | `SDL_image` | Image decoding (including libwebp) |
 | `FreeType` / `CoreText` | Outline-first grayscale rasterization and glyph atlases; CoreText on macOS, vendored FreeType elsewhere |
 | `physfs` | Virtual filesystem |
-| `wgpu-native` | Native WebGPU implementation |
 | `zlib` | Script archive decompression |
 | `curl` | HTTP and WebSocket |
 | `mbedtls` | TLS backend for libcurl on Android |
 | `ogg` / `vorbis` / `opus` / `opusfile` | Ogg Vorbis and Ogg Opus decoding |
 
-`third_party/` also vendors `ruby` (CRuby 4.0.0), `miniaudio`, `imgui`, `dav1d`, `webm`, `libffi` and `webgpu-cpp`. The web build uses Emscripten's `emdawnwebgpu` port instead of wgpu-native.
+`third_party/` also vendors `ruby` (CRuby 4.0.0), `miniaudio`, `imgui`, `dav1d`, `webm`, `libffi` and `dawn` (the native WebGPU implementation, including generated C/C++ headers). The web build uses Emscripten’s `emdawnwebgpu` port.
 
 The vendored `miniaudio` contains URGE-specific fixes. Preserve its build integration and review/reapply the source patch when upgrading; see the [miniaudio README](third_party/miniaudio/README.md), [local changes](third_party/miniaudio/LOCAL_CHANGES.md) and [patch](third_party/miniaudio/patches/0001-urge-core.patch).
 

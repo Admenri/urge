@@ -28,7 +28,7 @@
 
 #include "glm/glm.hpp"
 
-#include "webgpu/webgpu_cpp.hpp"
+#include <webgpu/webgpu_cpp.h>
 
 #include "core/common/definition.h"
 #include "core/scene3d/material3d.h"

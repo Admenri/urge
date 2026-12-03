@@ -24,26 +24,17 @@
   引擎输出 `[Gamepad] 1 joystick(s), 1 gamepad(s)` 与
   `[Gamepad] connected: Xbox Series X Controller`。
 
-## `imgui` —— Emscripten + wgpu-native 被当成已废弃的 `-sUSE_WEBGPU`
+## `dawn` —— Windows 单文件发行查找系统 GPU 组件
 
-- 文件：`backends/imgui_impl_wgpu.cpp`，文件顶部
-- 现象：`#if defined(__EMSCRIPTEN__) && defined(IMGUI_IMPL_WEBGPU_BACKEND_WGPU)` 直接
-  `#error Emscripten <4.0.10 with '-sUSE_WEBGPU=1' is not supported anymore.`，
-  Emscripten 上根本编不过。
-- 原因：上游写这条判断时，wgpu 在 Emscripten 上的唯一形态是那个已删除的 `-sUSE_WEBGPU`
-  运行时；而当时 wgpu-native 自己就能编到 `wasm32-unknown-emscripten`（GLES / WebGL 2 后端），
-  用的还是这个 backend 本来就在写的那份 `webgpu.h`。
-- 补丁：删掉那条 `#error`（保留三种 backend 宏必须选一个的那条判断）。
+- 文件：`src/dawn/common/DynamicLib.cpp`。
+- 补丁：按绝对路径查找失败后，裸 DLL 名只查 System32。`LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR`
+  不能和裸名称一起使用，否则加载内置的 `d3dcompiler_47.dll` 会报 Windows 错误 87。
 
-  ```c
-  -#if defined(__EMSCRIPTEN__) && defined(IMGUI_IMPL_WEBGPU_BACKEND_WGPU)
-  -#error Emscripten <4.0.10 with '-sUSE_WEBGPU=1' is not supported anymore.
-  -#endif
-  ```
+## `dawn` —— Linux GL 后端加载系统 EGL 运行库
 
-- **现状**：web 构建已经不走这条路了——它现在用 emdawnwebgpu，并定义
-  `IMGUI_IMPL_WEBGPU_BACKEND_DAWN`（见 `third_party/imgui/CMakeLists.txt`），
-  上游本来就在 Emscripten 上要求这个。补丁保留着无害，只是 web 端不再触发。
+- 文件：`src/dawn/native/opengl/BackendGL.cpp`。
+- 补丁：Linux 加载 `libEGL.so.1`；运行环境不必安装提供 `libEGL.so` 链接的开发包。
+  Android 仍使用 NDK 的 `libEGL.so`。
 
 ## `ruby` —— Emscripten 上 `rb_execarg_commandline` 只有声明没有定义
 
@@ -135,7 +126,7 @@
   - 整个 `third_party/ruby` 目录在 Emscripten 下去掉 `-fwasm-exceptions`，改加
     `-sSUPPORT_LONGJMP=wasm`。Asyncify 和 wasm 异常不能混用（emcc 会警告
     "Parts of the program that mix ASYNCIFY and exceptions will not compile"），
-    而 Ruby 是 C、不跨引擎的 C++/Rust 边界抛异常；`-fwasm-exceptions` 原本隐含了
+    而 Ruby 是 C、不跨引擎的 C/C++ 边界抛异常；`-fwasm-exceptions` 原本隐含了
     wasm 版 setjmp，去掉后要显式要回来（`__wasm_longjmp` / `__c_longjmp` 只有它提供）。
 - 注意：`--pre-js` 的内容变化不会让 ninja 重链 miniruby（它只在命令行里以路径出现），
   改完要删掉 `miniruby.js` 再编。

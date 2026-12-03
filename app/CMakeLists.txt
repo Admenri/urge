@@ -6,6 +6,26 @@ configure_file("${PROJECT_SOURCE_DIR}/doc/Audio.md"
 configure_file("${PROJECT_SOURCE_DIR}/third_party/ruby/cmake/ENCODINGS_LICENSES.txt"
   "${CMAKE_CURRENT_BINARY_DIR}/ruby-encoding-licenses.txt" COPYONLY)
 
+if(NOT EMSCRIPTEN)
+  foreach(notice IN ITEMS
+      LICENSE
+      third_party/abseil-cpp/LICENSE
+      third_party/spirv-tools/LICENSE
+      third_party/spirv-headers/LICENSE
+      third_party/spirv-headers/LICENSES/CC-BY-4.0.txt
+      third_party/spirv-headers/LICENSES/MIT.txt
+      third_party/vulkan-headers/LICENSE.md
+      third_party/vulkan-headers/LICENSES/Apache-2.0.txt
+      third_party/vulkan-headers/LICENSES/MIT.txt
+      third_party/vulkan-utility-libraries/LICENSE.md
+      third_party/vulkan-utility-libraries/LICENSES/Apache-2.0.txt
+      third_party/vulkan-utility-libraries/LICENSES/CC-BY-4.0.txt
+      third_party/renderdoc/LICENSE.md)
+    configure_file("${PROJECT_SOURCE_DIR}/third_party/dawn/${notice}"
+      "${CMAKE_CURRENT_BINARY_DIR}/dawn-licenses/${notice}" COPYONLY)
+  endforeach()
+endif()
+
 # Android has no executable of its own: the APK's Java side loads a shared
 # library and looks up `SDL_main` in it, which `SDL_main_impl.h` defines for a
 # callback-loop app (`SDL_MAIN_USE_CALLBACKS` in app.cc).  So the same source

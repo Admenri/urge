@@ -22,7 +22,7 @@
 | --- | --- |
 | **RGSS 兼容** | 支持 RGSS1 / RGSS2 / RGSS3；按 `Game.ini` 的 `RGSS` 字段或脚本归档扩展名（`.rxdata` / `.rvdata` / `.rvdata2`）自动判定版本；`Window` / `Tilemap` 按版本映射到 XP 或 VX 实现；内置各版本所需的 `RPG` 兼容模块；[旧版ruby行为兼容](bind/legacy-ruby-compat/README.md) |
 | **脚本运行时** | 内嵌 CRuby 4.0.0，直接执行 Marshal + zlib 脚本归档，无需安装外部 Ruby；提供 `rgss_main` / `rgss_stop` / `RGSSError` / `RGSSReset` 等入口 |
-| **渲染** | WebGPU（原生端 wgpu-native，Web 端浏览器 WebGPU）；WGSL 着色器与自定义 `Effect`；帧顶点批与 uniform 池；逻辑分辨率与物理像素解耦，适配高分屏 |
+| **渲染** | WebGPU（原生端 Dawn，Web 端浏览器 WebGPU）；WGSL 着色器与自定义 `Effect`；帧顶点批与 uniform 池；逻辑分辨率与物理像素解耦，适配高分屏 |
 | **2D** | `Bitmap`（Blt、渐变、文字、像素读写）、`Sprite`、`Plane`、`Viewport`、`WindowXP` / `WindowVX`、`TilemapXP` / `TilemapVX`、`Geometry`、`Animation`、精灵批处理、2D 相机 |
 | **3D** | `Node3D` 场景树、透视 / 正交相机、`Light3D`（含阴影）、glTF 模型加载、骨骼蒙皮、动画栈与状态机、PBR 风格材质、`RenderGraph3D`、渲染目标与计算通道、`World3D` 与 2D 合成 |
 | **GPU 直通** | `GPU` 模块把 WebGPU 的缓冲区、纹理、采样器、着色器、绑定组、渲染 / 计算管线与命令编码直接暴露给 Ruby |
@@ -38,11 +38,11 @@
 
 | 平台 | 产物 | 图形后端 | 说明 |
 | --- | --- | --- | --- |
-| Windows 10 1809+（x64） | `Game.exe` | D3D12（默认，可切换 Vulkan / OpenGL 等） | 功能最完整；视频与网络默认开启 |
+| Windows 10 1809+（x64） | `Game.exe` | Dawn → D3D12 / D3D11 / Vulkan（自动，也可手动选择） | 功能最完整；视频与网络默认开启 |
 | WebAssembly（支持 WebGPU 的浏览器） | `Game.html` + `Game.wasm` | 浏览器 WebGPU | 视频默认关闭；网络可用 |
 | Android 9+（API 28，arm64-v8a / x86_64） | APK | Vulkan 1.1 | 视频与网络默认开启；TLS 使用内置 mbedTLS |
-| MacOS >= 13.3 (Apple Silicon) | `Game` (Mach-O可执行文件) / `URGE.app` (App包) | wgpu-native → Metal | 实验性支持 |
-| Linux（amd64, glibc 2.28+） | `Game`（ELF）/ `urge-linux-amd64.tar.gz` | wgpu-native → Vulkan / OpenGL；X11 / Wayland | 视频与网络默认开启；|
+| MacOS >= 13.3 (Apple Silicon) | `Game` (Mach-O可执行文件) / `URGE.app` (App包) | Dawn → Metal | 实验性支持 |
+| Linux（amd64, glibc 2.28+） | `Game`（ELF）/ `urge-linux-amd64.tar.gz` | Dawn → Vulkan / OpenGL；X11 / Wayland | 视频与网络默认开启；|
 
 ### Ruby 脚本 API
 
@@ -83,19 +83,17 @@ urge/
 | 工具 | 要求 |
 | --- | --- |
 | CMake | ≥ 3.30；Windows 预设使用 `Visual Studio 18 2026` 生成器，需要支持该生成器的 CMake（较新的 4.x） |
-| Python | 3.x，且 `python` / `python3` / `py` 位于 `PATH` 中（配置期生成 Ruby 绑定；Web 端还用于资源索引）；另需安装 `jinja2`（生成 WebGPU C++ 头）：`pip install -r requirements.txt` |
+| Python | 3.x，且 `python` / `python3` / `py` 位于 `PATH` 中（生成 Ruby 绑定、构建 Dawn 的 SPIR-V 工具、为 Web 构建索引资源） |
 | Git | 克隆时需拉取子模块 |
 | C++ 编译器 | 支持 C++20 |
-| Rust | stable 工具链。桌面端与 Android 构建 wgpu-native 必需；Web 端使用浏览器 WebGPU，不需要 Rust |
-| 网络 | 首次配置需要下载 Corrosion 并编译 Rust 依赖 |
 
 各平台的额外要求：
 
 | 平台 | 需要安装 |
 | --- | --- |
-| **Windows** | Visual Studio 2026（生成器 `Visual Studio 18 2026`），安装“使用 C++ 的桌面开发”工作负载（MSVC x64 + Windows SDK）；Rust 的 `x86_64-pc-windows-msvc` 目标 |
+| **Windows** | Visual Studio 2026（生成器 `Visual Studio 18 2026`），安装“使用 C++ 的桌面开发”工作负载（MSVC x64 + Windows SDK） |
 | **Web** | Emscripten SDK（先运行 `emsdk_env`，或设置 `EMSDK` / `EMSCRIPTEN`）；Ninja |
-| **Android** | Android SDK（Platform 37、Build-Tools 36.0.0）与 NDK；JDK 17 或更新；Rust 目标 `aarch64-linux-android`、`x86_64-linux-android`；Ninja |
+| **Android** | Android SDK（Platform 37、Build-Tools 36.0.0）与 NDK；JDK 17 或更新；Ninja |
 
 > Android 设备需要 Vulkan 1.1；应用最低为 Android 9（API 28）。
 
@@ -167,12 +165,6 @@ python -m http.server 8000 -d build/emscripten-wasm32/app
 
 ### 2.5 Android（arm64-v8a / x86_64）
 
-先添加 Rust 交叉编译目标：
-
-```bash
-rustup target add aarch64-linux-android x86_64-linux-android
-```
-
 编译原生库（两个 ABI 可按需选择）：
 
 ```bash
@@ -200,17 +192,16 @@ cd android
 
 ### 2.6 Linux（amd64 / WSL2）
 
-安装 CMake ≥ 3.30、GCC ≥ 13（含 `std::format`）、stable Rust、Ninja、NASM、libclang 与 SDL / OpenSSL 开发依赖后：
+安装 CMake ≥ 3.30、GCC ≥ 13（含 `std::format`）、Ninja、NASM 与 SDL / OpenSSL 开发依赖后：
 
 ```sh
 python3 -m venv build/linux-tools
 . build/linux-tools/bin/activate
-python -m pip install -r requirements.txt
 cmake --preset linux-amd64
 cmake --build --preset linux-amd64 --parallel 4
 ```
 
-本地构建产物为 `build/linux-amd64/app/Game`；CI 会将程序与许可说明打包为 `urge-linux-amd64.tar.gz`。把 `Game` 放到游戏目录（与 `Game.ini` 同级）后运行。支持 X11 / Wayland，默认优先 Vulkan，可设置 `[GFX] Backend=opengl`。Windows 用户需在 WSL2 内运行以上命令；WSLg 提供图形桌面。发布包基于 AlmaLinux 8（glibc 2.28），更旧的发行版请本地编译。
+本地构建产物为 `build/linux-amd64/app/Game`；CI 会将程序与许可说明打包为 `urge-linux-amd64.tar.gz`。把 `Game` 放到游戏目录（与 `Game.ini` 同级）后运行。支持 X11 / Wayland，默认优先使用核心功能级别的适配器（通常是 Vulkan），也可设置 `[GFX] Backend=opengl` 使用兼容模式。Windows 用户需在 WSL2 内运行以上命令；WSLg 提供图形桌面。发布包基于 AlmaLinux 8（glibc 2.28），更旧的发行版请本地编译。
 
 完整依赖安装、运行限制与验证命令见 [Linux / WSL2 指南](app/platform/linux/README.md)。
 
@@ -360,7 +351,7 @@ C = Space,Return,pad:a
 | `URGE_BUILD_ACS_PACK` | `ON` | 存在 `admenri/` 时构建 `.acs` 容器打包工具 |
 | `URGE_EMSDK` / `URGE_ANDROID_NDK` | 自动探测 | 显式指定 Emscripten SDK / Android NDK 路径 |
 
-> `URGE_WIN7_COMPAT` 只消除导入表里的 Win8+ API 依赖；Windows 7 没有 D3D12，图形后端仍需 Vulkan / OpenGL 驱动支持。
+> `URGE_WIN7_COMPAT` 只处理部分 Win8+ 静态导入，不能保证 Dawn 图形后端在 Windows 7 上运行。
 
 > Android NDK 不能链接 OpenSSL，因此 Android 端的网络构建使用随源码内置的 mbedTLS 作为 libcurl 的 TLS 后端，并读取系统证书目录 `/system/etc/security/cacerts`；Windows 使用 Schannel，其余桌面平台使用系统 OpenSSL。视频与网络子系统关闭时，Ruby 侧对应的模块仍然存在，调用会抛出异常，因此脚本 API 在各平台上保持一致。
 
@@ -375,13 +366,12 @@ C = Space,Return,pad:a
 | `SDL_image` | 位图解码（含 libwebp） |
 | `FreeType` / `CoreText` | 轮廓优先的灰度字体栅格化与字形图集；macOS 使用 CoreText，其余平台使用仓库内 FreeType |
 | `physfs` | 虚拟文件系统 |
-| `wgpu-native` | 原生 WebGPU 实现 |
 | `zlib` | 脚本归档解压 |
 | `curl` | HTTP 与 WebSocket |
 | `mbedtls` | Android 端 libcurl 的 TLS 后端 |
 | `ogg` / `vorbis` / `opus` / `opusfile` | Ogg Vorbis 与 Ogg Opus 解码 |
 
-此外，`third_party/` 中还内嵌了 `ruby`（CRuby 4.0.0）、`miniaudio`、`imgui`、`dav1d`、`webm`、`libffi` 与 `webgpu-cpp`。Web 端使用 Emscripten 的 `emdawnwebgpu` 端口，而不是 wgpu-native。
+此外，`third_party/` 中还内嵌了 `ruby`（CRuby 4.0.0）、`miniaudio`、`imgui`、`dav1d`、`webm`、`libffi` 与 `dawn`（原生 WebGPU 实现，含预生成的 C/C++ 头文件）。Web 端使用 Emscripten 的 `emdawnwebgpu` 端口。
 
 其中 `miniaudio` 包含 URGE 的本地修复；升级时需保留构建接入并重新检查源码补丁，详见 [miniaudio 说明](third_party/miniaudio/README.md)、[修改记录](third_party/miniaudio/LOCAL_CHANGES.md) 与 [补丁](third_party/miniaudio/patches/0001-urge-core.patch)。
 

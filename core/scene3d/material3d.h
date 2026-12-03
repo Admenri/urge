@@ -28,7 +28,7 @@
 #include <string>
 #include <vector>
 
-#include "webgpu/webgpu_cpp.hpp"
+#include <webgpu/webgpu_cpp.h>
 
 #include "core/canvas/bitmap.h"
 #include "core/common/definition.h"

@@ -28,7 +28,7 @@
 
 #include <vector>
 
-#include "webgpu/webgpu_cpp.hpp"
+#include <webgpu/webgpu_cpp.h>
 
 #include "core/render/gpu_utils.h"
 

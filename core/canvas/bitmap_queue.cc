@@ -82,11 +82,9 @@ void BitmapQueue::Push(BitmapDraw draw) {
     Flush();
     // Large offscreen batches can outpace the GPU even after submission.
     // Apply backpressure at the budget boundary, outside ordinary frame flushes.
-    WGPUQueueWorkDoneCallbackInfo completion = {};
-    completion.mode = WGPUCallbackMode_WaitAnyOnly;
-    completion.callback = [](WGPUQueueWorkDoneStatus, WGPUStringView, void*,
-                             void*) {};
-    GPUDevice::Get().WaitAny(g_queue.OnSubmittedWorkDone(completion));
+    GPUDevice::Get().WaitAny(g_queue.OnSubmittedWorkDone(
+        wgpu::CallbackMode::WaitAnyOnly,
+        [](wgpu::QueueWorkDoneStatus, wgpu::StringView) {}));
   }
 }
 
