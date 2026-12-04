@@ -37,6 +37,7 @@
 
 namespace dawn::native::opengl {
 
+class ContextGL;
 class DisplayEGL;
 
 class PhysicalDevice : public PhysicalDeviceBase {
@@ -45,6 +46,10 @@ class PhysicalDevice : public PhysicalDeviceBase {
                                                      Ref<DisplayEGL> display,
                                                      bool forceES31AndMinExtensions,
                                                      EGLint angleVirtualizationGroup);
+
+#if defined(DAWN_ENABLE_BACKEND_WGL)
+    static ResultOrError<Ref<PhysicalDevice>> CreateWGL(const Surface* surface);
+#endif
 
     ~PhysicalDevice() override = default;
 
@@ -86,9 +91,17 @@ class PhysicalDevice : public PhysicalDeviceBase {
     void PopulateBackendProperties(UnpackedPtr<AdapterInfo>& info,
                                    const TogglesState& adapterToggles) const override;
 
+    static MaybeError InitializeWithContext(PhysicalDevice* device, ContextGL* context,
+                                            GLGetProcProc getProc);
+
     OpenGLFunctions mFunctions;
     Ref<DisplayEGL> mDisplay;
     EGLint mAngleVirtualizationGroup;
+#if defined(DAWN_ENABLE_BACKEND_WGL)
+    POINT mWGLOrigin{};
+    int mWGLPixelFormat = 0;
+    bool mWGLHasSwapControl = false;
+#endif
 };
 
 }  // namespace dawn::native::opengl

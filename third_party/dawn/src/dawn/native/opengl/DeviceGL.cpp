@@ -50,6 +50,9 @@
 #include "src/dawn/native/opengl/SharedFenceEGL.h"
 #include "src/dawn/native/opengl/SharedTextureMemoryEGL.h"
 #include "src/dawn/native/opengl/SwapChainEGL.h"
+#if defined(DAWN_ENABLE_BACKEND_WGL)
+#include "src/dawn/native/opengl/SwapChainWGL.h"
+#endif
 #include "src/dawn/native/opengl/TextureGL.h"
 #include "src/dawn/native/opengl/UtilsGL.h"
 #include "src/dawn/native/opengl/opengl_platform.h"
@@ -131,7 +134,7 @@ namespace dawn::native::opengl {
 ResultOrError<Ref<Device>> Device::Create(AdapterBase* adapter,
                                           const UnpackedPtr<DeviceDescriptor>& descriptor,
                                           const OpenGLFunctions& functions,
-                                          std::unique_ptr<ContextEGL> context,
+                                          std::unique_ptr<ContextGL> context,
                                           const TogglesState& deviceToggles,
                                           Ref<DeviceBase::DeviceLostEvent>&& lostEvent) {
     Ref<Device> device = AcquireRef(new Device(adapter, descriptor, functions, std::move(context),
@@ -143,7 +146,7 @@ ResultOrError<Ref<Device>> Device::Create(AdapterBase* adapter,
 Device::Device(AdapterBase* adapter,
                const UnpackedPtr<DeviceDescriptor>& descriptor,
                const OpenGLFunctions& functions,
-               std::unique_ptr<ContextEGL> context,
+               std::unique_ptr<ContextGL> context,
                const TogglesState& deviceToggles,
                Ref<DeviceBase::DeviceLostEvent>&& lostEvent)
     : DeviceBase(adapter, descriptor, deviceToggles, std::move(lostEvent)),
@@ -157,7 +160,7 @@ Device::~Device() {
 MaybeError Device::Initialize(const UnpackedPtr<DeviceDescriptor>& descriptor) {
     // Directly set the context current and use mGL instead of calling GetGL as GetGL will notify
     // the (yet inexistent) queue that GL was used.
-    ContextEGL::ScopedMakeCurrent scopedCurrentContext;
+    ContextGL::ScopedMakeCurrent scopedCurrentContext;
     DAWN_TRY_ASSIGN(scopedCurrentContext, mContext->MakeCurrent());
     mContext->RequestRequiredExtensionsExplicitly();
 
@@ -286,6 +289,11 @@ ResultOrError<Ref<ShaderModuleBase>> Device::CreateShaderModuleImpl(
 ResultOrError<Ref<SwapChainBase>> Device::CreateSwapChainImpl(Surface* surface,
                                                               SwapChainBase* previousSwapChain,
                                                               const SurfaceConfiguration* config) {
+#if defined(DAWN_ENABLE_BACKEND_WGL)
+    if (!HasEGLDisplay()) {
+        return SwapChainWGL::Create(this, surface, previousSwapChain, config);
+    }
+#endif
     return SwapChainEGL::Create(this, surface, previousSwapChain, config);
 }
 ResultOrError<Ref<TextureBase>> Device::CreateTextureImpl(
@@ -379,7 +387,7 @@ ResultOrError<Ref<TextureBase>> Device::CreateTextureWrappingEGLImageImpl(
     // TODO(451928481): We cannot defer the GL work here because the external texture may be
     // deleted after this method returns. In the future, we should deprecate this method and
     // require clients to use SharedTextureMemory for better lifetime management.
-    ContextEGL::ScopedMakeCurrent scopedCurrentContext;
+    ContextGL::ScopedMakeCurrent scopedCurrentContext;
     DAWN_TRY_ASSIGN(scopedCurrentContext, mContext->MakeCurrent());
     const OpenGLFunctions& gl = GetGL(/*makeCurrent=*/false);
 
@@ -441,7 +449,7 @@ ResultOrError<Ref<TextureBase>> Device::CreateTextureWrappingGLTextureImpl(
     // TODO(451928481): We cannot defer the GL work here because the external texture may be
     // deleted after this method returns. In the future, we should deprecate this method and
     // require clients to use SharedTextureMemory for better lifetime management.
-    ContextEGL::ScopedMakeCurrent scopedCurrentContext;
+    ContextGL::ScopedMakeCurrent scopedCurrentContext;
     DAWN_TRY_ASSIGN(scopedCurrentContext, mContext->MakeCurrent());
     const OpenGLFunctions& gl = GetGL(/*makeCurrent=*/false);
 
@@ -491,7 +499,7 @@ MaybeError Device::FlushPendingGLCommands() {
         return {};
     }
 
-    ContextEGL::ScopedMakeCurrent scopedCurrentContext;
+    ContextGL::ScopedMakeCurrent scopedCurrentContext;
     DAWN_TRY_ASSIGN(scopedCurrentContext, mContext->MakeCurrent());
     MarkGLUsed(ExecutionQueueBase::SubmitMode::Normal);
     for (auto& work : workList) {
@@ -586,7 +594,16 @@ EGLDisplay Device::GetEGLDisplay() const {
     return ToBackend(GetPhysicalDevice())->GetDisplay()->GetDisplay();
 }
 
-ContextEGL* Device::GetContext() const {
+bool Device::HasEGLDisplay() const {
+    return ToBackend(GetPhysicalDevice())->GetDisplay() != nullptr;
+}
+
+ContextEGL* Device::GetContextEGL() const {
+    DAWN_ASSERT(HasEGLDisplay());
+    return static_cast<ContextEGL*>(mContext.get());
+}
+
+ContextGL* Device::GetContext() const {
     return mContext.get();
 }
 

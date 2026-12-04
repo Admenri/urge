@@ -31,6 +31,10 @@
 #include "src/dawn/common/egl_platform.h"
 #include "src/dawn/native/SwapChain.h"
 
+#if defined(DAWN_USE_WAYLAND)
+struct wl_egl_window;
+#endif
+
 namespace dawn::native::opengl {
 
 class Device;
@@ -53,8 +57,12 @@ class SwapChainEGL final : public SwapChainBase {
     MaybeError Initialize(SwapChainBase* previousSwapChain);
 
     MaybeError CreateEGLSurface(const DisplayEGL* display);
+    void DestroyEGLSurface();
 
     EGLSurface mEGLSurface = EGL_NO_SURFACE;
+#if defined(DAWN_USE_WAYLAND)
+    wl_egl_window* mWaylandWindow = nullptr;
+#endif
     Ref<Texture> mTexture;
     Ref<TextureView> mTextureView;
 

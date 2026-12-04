@@ -37,7 +37,6 @@ namespace dawn::native::opengl {
 enum class EGLExt : uint32_t {
     // Promoted to EGL 1.5
     ClientExtensions,
-    PlatformBase,
     CLEvent2,
     WaitSync,
     ImageBase,
@@ -52,13 +51,19 @@ enum class EGLExt : uint32_t {
     GLColorSpace,
     SurfacelessContext,
 
+    // Native window platforms, advertised as EGL client extensions.
+    PlatformBaseEXT,
+    PlatformX11EXT,
+    PlatformX11KHR,
+    PlatformWaylandEXT,
+    PlatformWaylandKHR,
+
     // Other extensions,
     FenceSync,  // Not marked as promoted due to different function prototypes
     DisplayTextureShareGroup,
     ReusableSync,
     NoConfigContext,
     PixelFormatFloat,
-    GLColorspace,
     NativeFenceSync,  // EGL_ANDROID_native_fence_sync
 
     // EGL image creation extensions
@@ -142,6 +147,11 @@ class EGLFunctions {
     PFNEGLCREATEPLATFORMWINDOWSURFACEPROC CreatePlatformWindowSurface = nullptr;
     PFNEGLCREATEPLATFORMPIXMAPSURFACEPROC CreatePlatformPixmapSurface = nullptr;
     PFNEGLWAITSYNCPROC WaitSync = nullptr;
+
+    // EGL_EXT_platform_base uses EGLint attribute lists, unlike EGL 1.5 (EGLAttrib).
+    PFNEGLGETPLATFORMDISPLAYEXTPROC GetPlatformDisplayEXT = nullptr;
+    PFNEGLCREATEPLATFORMWINDOWSURFACEEXTPROC CreatePlatformWindowSurfaceEXT = nullptr;
+    PFNEGLCREATEPLATFORMPIXMAPSURFACEEXTPROC CreatePlatformPixmapSurfaceEXT = nullptr;
 
     // EGL_KHR_fence_sync
     // NOTE: These functions use attribute lists with EGLint but the core versions use EGLattrib.

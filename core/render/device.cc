@@ -144,12 +144,15 @@ GPUDevice::GPUDevice(URGE_EXCEPT, SDL_Window* window, std::string backend) {
   }
 
   window_ = window;
-  if (window_ != nullptr && !CreateSurfaceFromWindow()) {
-    exception_state.Throw(ExceptionState::kGPUError,
-                          "cannot create a WebGPU surface for SDL driver '{}'",
-                          SDL_GetCurrentVideoDriver() ? SDL_GetCurrentVideoDriver()
-                                                      : "unavailable");
-    return;
+  if (window_ != nullptr) {
+    const char* driver = SDL_GetCurrentVideoDriver();
+    LOGGER_INFO("[GPU] SDL video driver: {}", driver ? driver : "unavailable");
+    if (!CreateSurfaceFromWindow()) {
+      exception_state.Throw(ExceptionState::kGPUError,
+                            "cannot create a WebGPU surface for SDL driver '{}'",
+                            driver ? driver : "unavailable");
+      return;
+    }
   }
 
   CreateDevice(exception_state, backend);
@@ -310,6 +313,13 @@ void GPUDevice::CreateDevice(URGE_EXCEPT, std::string backend) {
   }
 
   wgpu::Limits adapter_limits;
+#if !defined(OS_EMSCRIPTEN)
+  wgpu::CompatibilityModeLimits adapter_compat_limits;
+  const bool compatibility = needs_compatibility ||
+      !adapter_.HasFeature(wgpu::FeatureName::CoreFeaturesAndLimits);
+  if (compatibility)
+    adapter_limits.nextInChain = &adapter_compat_limits;
+#endif
   if (adapter_.GetLimits(&adapter_limits) != wgpu::Status::Success ||
       !adapter_limits.maxTextureDimension2D) {
     exception_state.Throw(ExceptionState::kGPUError,
@@ -321,6 +331,17 @@ void GPUDevice::CreateDevice(URGE_EXCEPT, std::string backend) {
   // supports larger textures (e.g. tall RGSS pictures used for scrolling).
   wgpu::Limits required_limits;
   required_limits.maxTextureDimension2D = adapter_limits.maxTextureDimension2D;
+#if !defined(OS_EMSCRIPTEN)
+  wgpu::CompatibilityModeLimits required_compat_limits;
+  // Sprite batching and Scene3D skinning each read one storage buffer in the
+  // vertex shader. Compatibility devices default to zero even on capable GPUs.
+  if (compatibility &&
+      adapter_compat_limits.maxStorageBuffersInVertexStage != wgpu::kLimitU32Undefined &&
+      adapter_compat_limits.maxStorageBuffersInVertexStage >= 1) {
+    required_compat_limits.maxStorageBuffersInVertexStage = 1;
+    required_limits.nextInChain = &required_compat_limits;
+  }
+#endif
   wgpu::DeviceDescriptor device_desc;
   device_desc.requiredLimits = &required_limits;
   // Callbacks can run on a GPU worker: record diagnostics without calling Ruby.

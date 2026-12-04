@@ -135,6 +135,8 @@ cmake --build build --config RelWithDebInfo --target Game
 
 Windows 的 `Game` 目标使用 CMake `WIN32_EXECUTABLE`（GUI 子系统），默认不打开控制台。这与 32 位架构无关；以上预设仍构建 x64。
 
+可在 `Game.ini` 的 `[GFX]` 段设置 `Backend=opengl`，通过系统 WGL 使用桌面 OpenGL。需要支持 OpenGL 4.4 的显卡驱动，不需要额外安装 EGL 或 ANGLE。旧构建目录如果缓存了 `DAWN_ENABLE_DESKTOP_GL=OFF`，请加上 `-DDAWN_ENABLE_DESKTOP_GL=ON` 重新配置。macOS 继续使用 Metal；Apple 原生 OpenGL 最高为 4.1，达不到 Dawn 后端的要求。
+
 ### 2.4 Web（WebAssembly）
 
 ```bash

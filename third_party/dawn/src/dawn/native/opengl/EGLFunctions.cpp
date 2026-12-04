@@ -61,7 +61,11 @@ static constexpr size_t kExtensionCount = static_cast<size_t>(EGLExt::EnumCount)
 static constexpr std::array<ExtensionInfo, kExtensionCount> kExtensionInfos{{
     //
     {EGLExt::ClientExtensions, "EGL_EXT_client_extensions", EGL1_5, ExtType::Client},
-    {EGLExt::PlatformBase, "EGL_EXT_platform_base", EGL1_5, ExtType::Client},
+    {EGLExt::PlatformBaseEXT, "EGL_EXT_platform_base", NeverPromoted, ExtType::Client},
+    {EGLExt::PlatformX11EXT, "EGL_EXT_platform_x11", NeverPromoted, ExtType::Client},
+    {EGLExt::PlatformX11KHR, "EGL_KHR_platform_x11", NeverPromoted, ExtType::Client},
+    {EGLExt::PlatformWaylandEXT, "EGL_EXT_platform_wayland", NeverPromoted, ExtType::Client},
+    {EGLExt::PlatformWaylandKHR, "EGL_KHR_platform_wayland", NeverPromoted, ExtType::Client},
     // EGL_KHR_fence_sync cannot be marked as promoted to core due to different function prototypes.
     {EGLExt::FenceSync, "EGL_KHR_fence_sync", NeverPromoted, ExtType::Display},
     {EGLExt::CLEvent2, "EGL_KHR_cl_event2", EGL1_5, ExtType::Display},
@@ -86,7 +90,6 @@ static constexpr std::array<ExtensionInfo, kExtensionCount> kExtensionInfos{{
     {EGLExt::ReusableSync, "EGL_KHR_reusable_sync", NeverPromoted, ExtType::Display},
     {EGLExt::NoConfigContext, "EGL_KHR_no_config_context", NeverPromoted, ExtType::Display},
     {EGLExt::PixelFormatFloat, "EGL_EXT_pixel_format_float", NeverPromoted, ExtType::Display},
-    {EGLExt::GLColorspace, "EGL_KHR_gl_colorspace", NeverPromoted, ExtType::Display},
     {EGLExt::ImageNativeBuffer, "EGL_ANDROID_image_native_buffer", NeverPromoted, ExtType::Display},
     {EGLExt::GetNativeClientBuffer, "EGL_ANDROID_get_native_client_buffer", NeverPromoted,
      ExtType::Display},
@@ -175,7 +178,7 @@ MaybeError EGLFunctions::LoadDisplayProcs(EGLDisplay display) {
 
         for (const ExtensionInfo& ext : kExtensionInfos) {
             if (std::tie(mMajorVersion, mMinorVersion) >= ext.versionPromoted ||
-                extensions.contains(ext.name)) {
+                (ext.type == ExtType::Display && extensions.contains(ext.name))) {
                 mExtensions.set(ext.index);
             }
         }
@@ -230,11 +233,6 @@ MaybeError EGLFunctions::LoadDisplayProcs(EGLDisplay display) {
         }
     }
 
-    // Load client extensions if they haven't been already.
-    if (!HasExt(EGLExt::ClientExtensions)) {
-        DAWN_TRY(LoadClientExtensions());
-    }
-
     // Other extensions
 
     if (HasExt(EGLExt::FenceSync)) {
@@ -276,10 +274,19 @@ bool EGLFunctions::HasExt(EGLExt extension) const {
 }
 
 MaybeError EGLFunctions::LoadClientExtensions() {
-    if (HasExt(EGLExt::PlatformBase) && mMinorVersion < 5) {
-        GET_PROC_WITH_NAME(GetPlatformDisplay, "eglGetPlatformDisplayEXT");
-        GET_PROC_WITH_NAME(CreatePlatformWindowSurface, "eglCreatePlatformWindowSurfaceEXT");
-        GET_PROC_WITH_NAME(CreatePlatformPixmapSurface, "eglCreatePlatformPixmapSurfaceEXT");
+    if (HasExt(EGLExt::PlatformBaseEXT)) {
+        GET_PROC(GetPlatformDisplayEXT);
+        GET_PROC(CreatePlatformWindowSurfaceEXT);
+        GET_PROC(CreatePlatformPixmapSurfaceEXT);
+    }
+
+    // KHR platform extensions use the EGL 1.5 functions. Get their addresses before obtaining
+    // the display so KHR-only implementations work without EGL_EXT_platform_base.
+    if (HasExt(EGLExt::PlatformX11KHR) || HasExt(EGLExt::PlatformWaylandKHR)) {
+        GetPlatformDisplay = reinterpret_cast<PFNEGLGETPLATFORMDISPLAYPROC>(
+            GetProcAddress("eglGetPlatformDisplay"));
+        CreatePlatformWindowSurface = reinterpret_cast<PFNEGLCREATEPLATFORMWINDOWSURFACEPROC>(
+            GetProcAddress("eglCreatePlatformWindowSurface"));
     }
 
     return {};

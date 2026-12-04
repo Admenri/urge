@@ -3,7 +3,7 @@
     "title": "URGE Binding IR",
     "generator": "bind/gen_api_json.py",
     "rules": "bind/Bindgen.md",
-    "generated_at": "2026-12-03T10:53:56Z",
+    "generated_at": "2026-12-03T14:48:26Z",
     "source_headers": [
       "core/audio/audio.h",
       "core/audio/audio_service.h",

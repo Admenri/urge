@@ -230,7 +230,7 @@ jobs:
           set -euo pipefail
           engine=build/linux-artifact-check/urge-linux-amd64/Game
           xvfb-run -a python tools/tests/gpu/run.py --engine "$engine" --backend vulkan
-          xvfb-run -a python tools/tests/gpu/run.py --engine "$engine" --backend opengl
+          xvfb-run -a python tools/tests/gpu/run.py --engine "$engine" --backend opengl --video-driver x11
           xvfb-run -a python tools/tests/network/run.py --engine "$engine" --backend vulkan
 
       - uses: actions/upload-artifact@v7

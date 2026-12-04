@@ -32,10 +32,35 @@
 #include "src/dawn/native/EnumMaskIterator.h"
 #include "src/dawn/native/ErrorInjector.h"
 #include "src/dawn/native/opengl/OpenGLFunctions.h"
+#include "src/dawn/native/opengl/TextureGL.h"
 #include "src/utils/assert.h"
 #include "src/utils/log.h"
 
 namespace dawn::native::opengl {
+
+MaybeError BlitToDefaultFramebuffer(const OpenGLFunctions& gl,
+                                   TextureView& view,
+                                   const Texture& texture,
+                                   GLsizei width,
+                                   GLsizei height) {
+    GLuint readFbo = 0;
+    DAWN_GL_TRY_ALWAYS_CHECK(gl, GenFramebuffers(1, &readFbo));
+    auto blit = [&]() -> MaybeError {
+        DAWN_GL_TRY_ALWAYS_CHECK(gl, BindFramebuffer(GL_READ_FRAMEBUFFER, readFbo));
+        DAWN_TRY(view.BindToFramebuffer(gl, GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0));
+        DAWN_TRY(CheckFramebufferComplete(gl, GL_READ_FRAMEBUFFER));
+        DAWN_GL_TRY_ALWAYS_CHECK(gl, BindFramebuffer(GL_DRAW_FRAMEBUFFER, 0));
+        DAWN_GL_TRY_ALWAYS_CHECK(gl, Scissor(0, 0, width, height));
+        // WebGPU has a top-left origin; the native framebuffer has a bottom-left origin.
+        DAWN_GL_TRY_ALWAYS_CHECK(gl, BlitFramebuffer(0, 0, texture.GetWidth(Aspect::Color),
+                                                     texture.GetHeight(Aspect::Color), 0, height,
+                                                     width, 0, GL_COLOR_BUFFER_BIT, GL_LINEAR));
+        return {};
+    };
+    auto result = blit();
+    gl.DeleteFramebuffers(1, &readFbo);
+    return result;
+}
 
 GLuint ToOpenGLCompareFunction(wgpu::CompareFunction compareFunction) {
     switch (compareFunction) {

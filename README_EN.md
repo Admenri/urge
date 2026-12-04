@@ -132,6 +132,8 @@ With a different Visual Studio version, replace `-G` / `-A` with the generator t
 
 The Windows `Game` target uses CMake's `WIN32_EXECUTABLE` property (GUI subsystem), so no console opens by default. This does not select a 32-bit architecture; these presets still build x64.
 
+Set `Backend=opengl` in the `[GFX]` section of `Game.ini` to use desktop OpenGL through system WGL. It requires an OpenGL 4.4-capable graphics driver, but no EGL or ANGLE installation. If an existing build directory cached `DAWN_ENABLE_DESKTOP_GL=OFF`, reconfigure it with `-DDAWN_ENABLE_DESKTOP_GL=ON`. macOS continues to use Metal: Apple's native OpenGL tops out at 4.1, below Dawn's requirement.
+
 ### 2.4 Web (WebAssembly)
 
 ```bash

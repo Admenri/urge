@@ -73,8 +73,15 @@ class Queue final : public QueueBase {
     void ForceEventualFlushOfCommands() override;
     MaybeError WaitForIdleForDestructionImpl() override;
 
-    uint32_t mEGLSyncType;
-    MutexProtected<std::deque<std::pair<Ref<WrappedEGLSync>, ExecutionSerial>>> mFencesInFlight;
+    struct Fence {
+        ExecutionSerial serial;
+        Ref<WrappedEGLSync> eglSync;
+        GLsync glSync = nullptr;
+
+        ResultOrError<bool> Wait(const OpenGLFunctions& gl, Nanoseconds timeout) const;
+    };
+    EGLenum mEGLSyncType = 0;
+    MutexProtected<std::deque<Fence>> mFencesInFlight;
 
     // Has pending GL commands which are not associated with a fence.
     bool mHasPendingUnsignaledCommands = false;

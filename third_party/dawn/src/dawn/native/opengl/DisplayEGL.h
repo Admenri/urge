@@ -28,7 +28,6 @@
 #ifndef SRC_DAWN_NATIVE_OPENGL_DISPLAYEGL_H_
 #define SRC_DAWN_NATIVE_OPENGL_DISPLAYEGL_H_
 
-#include <memory>
 #include <span>
 #include <string>
 
@@ -41,9 +40,20 @@
 #include "src/dawn/native/opengl/EGLFunctions.h"
 #include "src/utils/non_movable.h"
 
+#if defined(DAWN_USE_WAYLAND)
+struct wl_surface;
+struct wl_egl_window;
+#endif
+
+namespace dawn::native {
+class Surface;
+}
+
 namespace dawn::native::opengl {
 
 static constexpr EGLConfig kNoConfig = nullptr;
+
+struct X11WindowInfo;
 
 // Represents a connection to an EGL driver, with its EGLDisplay, its functions and other metadata
 // global to EGL.
@@ -53,6 +63,12 @@ class DisplayEGL : public RefCounted {
         wgpu::BackendType backend,
         const char* libName,
         std::span<const std::string> searchPaths);
+    // Selects the native display (and, for X11, the screen) of a presentation surface.
+    static ResultOrError<Ref<DisplayEGL>> CreateFromSurface(
+        wgpu::BackendType backend,
+        const char* libName,
+        std::span<const std::string> searchPaths,
+        const Surface* surface);
     static ResultOrError<Ref<DisplayEGL>> CreateFromProcAndDisplay(wgpu::BackendType backend,
                                                                    EGLGetProcProc getProc,
                                                                    EGLDisplay display);
@@ -73,15 +89,49 @@ class DisplayEGL : public RefCounted {
                            wgpu::TextureFormat color,
                            wgpu::TextureFormat depthStencil = wgpu::TextureFormat::Undefined) const;
 
+    EGLConfig ChooseConfigForSurface(const Surface* surface, wgpu::TextureFormat color) const;
+
+    bool UsesPlatformDisplay() const;
+    MaybeError CreatePlatformWindowSurface(EGLConfig config,
+                                           void* window,
+                                           std::span<const EGLint> attribs,
+                                           EGLSurface* surface) const;
+
+#if defined(DAWN_USE_WAYLAND)
+    wl_egl_window* CreateWaylandWindow(wl_surface* surface, int width, int height) const;
+    void ResizeWaylandWindow(wl_egl_window* window, int width, int height) const;
+    void DestroyWaylandWindow(wl_egl_window* window) const;
+#endif
+
   private:
-    MaybeError InitializeWithDynamicLoading(const char* libName,
-                                            std::span<const std::string> searchPaths);
-    MaybeError InitializeWithProcAndDisplay(EGLGetProcProc getProc, EGLDisplay display);
+    MaybeError LoadEGL(const char* libName, std::span<const std::string> searchPaths);
+    MaybeError Initialize(EGLDisplay display);
+    MaybeError InitializeWithSurface(const Surface* surface);
+
+    EGLConfig ChooseConfigImpl(EGLint surfaceType,
+                               wgpu::TextureFormat color,
+                               wgpu::TextureFormat depthStencil,
+                               bool nativeWindow,
+                               const X11WindowInfo* x11Window = nullptr) const;
 
     DynamicLib mLib;
 
+#if defined(DAWN_USE_WAYLAND)
+    DynamicLib mWaylandEGL;
+    wl_egl_window* (*mCreateWaylandWindow)(wl_surface*, int, int) = nullptr;
+    void (*mResizeWaylandWindow)(wl_egl_window*, int, int, int, int) = nullptr;
+    void (*mDestroyWaylandWindow)(wl_egl_window*) = nullptr;
+#endif
+
     EGLFunctions mFunctions;
     EGLDisplay mDisplay = EGL_NO_DISPLAY;
+    EGLConfig mContextWindowConfig = kNoConfig;
+    EGLenum mPlatform = EGL_NONE;
+    bool mUsePlatformBaseEXT = false;
+#if defined(DAWN_USE_X11) || defined(DAWN_USE_WAYLAND)
+    void* mNativeDisplay = nullptr;
+    int mX11Screen = 0;
+#endif
 
     EGLint mApiEnum;
     EGLint mApiBit;

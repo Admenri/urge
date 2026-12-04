@@ -101,6 +101,9 @@ if (DAWN_ENABLE_DESKTOP_GL OR DAWN_ENABLE_OPENGLES)
         add_library(dawn_khronos_platform INTERFACE)
         target_sources(dawn_khronos_platform INTERFACE "${DAWN_EGL_REGISTRY_DIR}/api/KHR/khrplatform.h")
         target_include_directories(dawn_khronos_platform INTERFACE "${DAWN_EGL_REGISTRY_DIR}/api")
+        if (DAWN_ENABLE_WGL)
+            target_include_directories(dawn_khronos_platform INTERFACE "${DAWN_OPENGL_REGISTRY_DIR}/api")
+        endif()
     else()
         message(WARNING
             "Dawn: OpenGL backend requested but the EGL-Registry headers are missing "

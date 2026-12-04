@@ -40,8 +40,9 @@ namespace tint::glsl::writer::raise {
 /// BuiltinPolyfill is a transform that replaces calls to builtins with polyfills and calls to
 /// GLSL polyfilled or backend intrinsic functions.
 /// @param module the module to transform
+/// @param polyfill_integer_mix whether the target GLSL lacks `mix` on integer and bool values
 /// @returns success or failure
-Result<SuccessType> BuiltinPolyfill(core::ir::Module& module);
+Result<SuccessType> BuiltinPolyfill(core::ir::Module& module, bool polyfill_integer_mix = false);
 
 }  // namespace tint::glsl::writer::raise
 

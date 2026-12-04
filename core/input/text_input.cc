@@ -24,11 +24,23 @@
 
 #include "SDL3/SDL_keyboard.h"
 
+#if defined(SDL_PLATFORM_ANDROID)
+#include "SDL3/SDL_hints.h"
+#include "SDL3/SDL_system.h"
+#endif
+
 #include "core/graphics/graphics.h"
 
 namespace urge {
 
 namespace {
+
+#if defined(SDL_PLATFORM_ANDROID)
+// Keep in sync with URGEActivity.COMMAND_SHOW_TEXT_INPUT and
+// SDLActivity.COMMAND_TEXTEDIT_HIDE, respectively.
+constexpr Uint32 kShowTextInputCommand = 0x8001;
+constexpr Uint32 kHideTextEditorCommand = 3;
+#endif
 
 SDL_Window* CurrentWindow() {
   auto* graphics = Graphics::TryGet();
@@ -45,7 +57,13 @@ void ResetComposition(std::string* composition,
 
 } // namespace
 
-TextInput::TextInput() = default;
+TextInput::TextInput() {
+#if defined(SDL_PLATFORM_ANDROID)
+  // A game explicitly enabling text input expects the soft keyboard even if
+  // SDL detects a physical keyboard. Leave explicit SDL hint overrides intact.
+  SDL_SetHintWithPriority(SDL_HINT_ENABLE_SCREEN_KEYBOARD, "1", SDL_HINT_DEFAULT);
+#endif
+}
 
 TextInput::~TextInput() = default;
 
@@ -66,7 +84,14 @@ bool TextInput::Enable(URGE_EXCEPT, RefPtr<Rect> region) {
   }
 
   ResetComposition(&composition_, &editing_start_, &editing_length_);
-  return SDL_StartTextInput(window);
+  const bool started = SDL_StartTextInput(window);
+#if defined(SDL_PLATFORM_ANDROID)
+  // SDL queues creation and focus of its editor on the UI thread. This
+  // message runs after that task and requests the IME for the same editor.
+  if (started && SDL_GetHintBoolean(SDL_HINT_ENABLE_SCREEN_KEYBOARD, true))
+    SDL_SendAndroidMessage(kShowTextInputCommand, 0);
+#endif
+  return started;
 }
 
 bool TextInput::Disable(URGE_EXCEPT) {
@@ -74,7 +99,16 @@ bool TextInput::Disable(URGE_EXCEPT) {
   if (!window)
     return false;
 
+#if defined(SDL_PLATFORM_ANDROID)
+  const bool keyboard_was_shown = SDL_ScreenKeyboardShown(window);
+#endif
   const bool result = SDL_StopTextInput(window);
+#if defined(SDL_PLATFORM_ANDROID)
+  // SDL only queues its hide command once visibility is reported. Cancel a
+  // pending show as well, in case the script disables input before that report.
+  if (result && !keyboard_was_shown)
+    SDL_SendAndroidMessage(kHideTextEditorCommand, 0);
+#endif
   SDL_SetTextInputArea(window, nullptr, 0);
   ResetComposition(&composition_, &editing_start_, &editing_length_);
   return result;

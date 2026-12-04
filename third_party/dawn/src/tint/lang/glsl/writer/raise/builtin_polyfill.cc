@@ -48,6 +48,7 @@ using namespace tint::core::number_suffixes;  // NOLINT
 struct State {
     /// The IR module.
     core::ir::Module& ir;
+    bool polyfill_integer_mix;
 
     /// The IR builder.
     core::ir::Builder b{ir};
@@ -412,24 +413,53 @@ struct State {
         call->Destroy();
     }
 
+    void SelectWithBranch(core::ir::InstructionResult* result,
+                          core::ir::Value* on_false,
+                          core::ir::Value* on_true,
+                          core::ir::Value* condition) {
+        auto* branch = b.If(condition);
+        branch->SetResult(result);
+        b.Append(branch->True(), [&] { b.ExitIf(branch, on_true); });
+        b.Append(branch->False(), [&] { b.ExitIf(branch, on_false); });
+    }
+
+    void SelectValue(core::ir::InstructionResult* result,
+                     core::ir::Value* on_false,
+                     core::ir::Value* on_true,
+                     core::ir::Value* condition) {
+        auto* type = result->Type();
+        auto* condition_vector = condition->Type()->As<core::type::Vector>();
+        if (polyfill_integer_mix && (type->IsIntegerScalarOrVector() || type->IsBoolScalarOrVector())) {
+            // A scalar condition selects the whole value. A vector condition selects per lane.
+            if (!condition_vector) {
+                SelectWithBranch(result, on_false, on_true, condition);
+                return;
+            }
+            auto* element = type->DeepestElement();
+            Vector<core::ir::Value*, 4> lanes;
+            for (uint32_t i = 0; i < condition_vector->Width(); ++i) {
+                auto* lane = b.InstructionResult(element);
+                SelectWithBranch(lane, b.Swizzle(element, on_false, {i}),
+                                 b.Swizzle(element, on_true, {i}),
+                                 b.Swizzle(ty.bool_(), condition, {i}));
+                lanes.Push(lane);
+            }
+            b.ConstructReplaceResult(result, lanes);
+            return;
+        }
+
+        // GLSL mix requires matching vector widths, so splat a scalar condition as needed.
+        if (type->Is<core::type::Vector>() && !condition_vector) {
+            condition = b.Construct(ty.MatchWidth(ty.bool_(), type), condition);
+        }
+        b.CallWithResult<glsl::ir::BuiltinCall>(result, glsl::BuiltinFn::kMix, on_false, on_true,
+                                                condition);
+    }
+
     void Select(core::ir::CoreBuiltinCall* call) {
         auto args = call->Args();
-
-        // Implement as `mix` in GLSL. The one caveat is that `mix` requires the number of
-        // parameters to match, so if we have a `vec2` for the results and a single `bool` value,
-        // we need to splat the `bool`.
-        auto bool_ty = args[2]->Type();
-        auto val_ty = args[0]->Type();
-
-        b.InsertBefore(call, [&] {
-            core::ir::Value* cond = args[2];
-            if (val_ty->Is<core::type::Vector>() && !bool_ty->Is<core::type::Vector>()) {
-                cond = b.Construct(ty.MatchWidth(ty.bool_(), val_ty), cond);
-            }
-
-            b.CallWithResult<glsl::ir::BuiltinCall>(call->DetachResult(), glsl::BuiltinFn::kMix,
-                                                    args[0], args[1], cond);
-        });
+        b.InsertBefore(call,
+                       [&] { SelectValue(call->DetachResult(), args[0], args[1], args[2]); });
         call->Destroy();
     }
 
@@ -510,8 +540,7 @@ struct State {
             auto* eq = b.Equal(carry, b.Zero(type));
             core::ir::Value* sat = (type->Is<core::type::Vector>() ? b.Splat(type, u32(0xffffffff))
                                                                    : b.Constant(u32(0xffffffff)));
-            b.CallWithResult<glsl::ir::BuiltinCall>(call->DetachResult(), glsl::BuiltinFn::kMix,
-                                                    sat, glsl_call, eq);
+            SelectValue(call->DetachResult(), sat, glsl_call->Result(), eq);
         });
         call->Destroy();
     }
@@ -528,8 +557,7 @@ struct State {
             core::ir::Value* sat = (type->Is<core::type::Vector>() ? b.Splat(type, u32(0xffffffff))
                                                                    : b.Constant(u32(0xffffffff)));
             auto* lower = b.Load(lsb);
-            b.CallWithResult<glsl::ir::BuiltinCall>(call->DetachResult(), glsl::BuiltinFn::kMix,
-                                                    sat, lower, eq);
+            SelectValue(call->DetachResult(), sat, lower->Result(), eq);
         });
         call->Destroy();
     }
@@ -537,10 +565,10 @@ struct State {
 
 }  // namespace
 
-Result<SuccessType> BuiltinPolyfill(core::ir::Module& ir) {
+Result<SuccessType> BuiltinPolyfill(core::ir::Module& ir, bool polyfill_integer_mix) {
     AssertValid(ir, "before glsl.BuiltinPolyfill");
 
-    State{ir}.Process();
+    State{ir, polyfill_integer_mix}.Process();
 
     return Success;
 }

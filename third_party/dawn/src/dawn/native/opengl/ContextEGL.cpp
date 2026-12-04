@@ -28,10 +28,9 @@
 #include "src/dawn/native/opengl/ContextEGL.h"
 
 #include <memory>
-#include <string>
 #include <utility>
-#include <vector>
 
+#include "absl/container/inlined_vector.h"
 #include "src/dawn/native/opengl/DisplayEGL.h"
 #include "src/dawn/native/opengl/UtilsEGL.h"
 
@@ -61,26 +60,6 @@
 
 namespace dawn::native::opengl {
 
-namespace {
-
-thread_local ContextEGL* gCurrentContextInScope = nullptr;
-
-MaybeError MakeContextCurrent(DisplayEGL* display, const ContextEGL::ContextState& state) {
-    if (display->egl->GetCurrentContext() != state.context ||
-        display->egl->GetCurrentSurface(EGL_DRAW) != state.drawSurface ||
-        display->egl->GetCurrentSurface(EGL_READ) != state.readSurface) {
-        EGLBoolean success = display->egl->MakeCurrent(display->GetDisplay(), state.drawSurface,
-
-                                                       state.readSurface, state.context);
-
-        return CheckEGL(display->egl.get(), static_cast<EGLBoolean>(success == EGL_TRUE),
-                        "eglMakeCurrent");
-    }
-    return {};
-}
-
-}  // namespace
-
 // static
 ResultOrError<std::unique_ptr<ContextEGL>> ContextEGL::Create(Ref<DisplayEGL> display,
                                                               wgpu::BackendType backend,
@@ -100,20 +79,20 @@ ResultOrError<std::unique_ptr<ContextEGL>> ContextEGL::Create(Ref<DisplayEGL> di
 }
 
 ContextEGL::ContextEGL(Ref<DisplayEGL> display, bool bindContextOnlyDuringUse)
-    : mDisplay(std::move(display)), mBindContextOnlyDuringUse(bindContextOnlyDuringUse) {}
+    : ContextGL(bindContextOnlyDuringUse), mDisplay(std::move(display)) {}
 
 ContextEGL::~ContextEGL() {
     if (mOffscreenSurface != EGL_NO_SURFACE) {
         mDisplay->egl->DestroySurface(mDisplay->GetDisplay(), mOffscreenSurface);
         mOffscreenSurface = EGL_NO_SURFACE;
     }
-    if (mState.context != EGL_NO_CONTEXT) {
-        if (mState.context == mDisplay->egl->GetCurrentContext()) {
+    if (mContext != EGL_NO_CONTEXT) {
+        if (mContext == mDisplay->egl->GetCurrentContext()) {
             mDisplay->egl->MakeCurrent(mDisplay->GetDisplay(), EGL_NO_SURFACE, EGL_NO_SURFACE,
                                        EGL_NO_CONTEXT);
         }
-        mDisplay->egl->DestroyContext(mDisplay->GetDisplay(), mState.context);
-        mState.context = EGL_NO_CONTEXT;
+        mDisplay->egl->DestroyContext(mDisplay->GetDisplay(), mContext);
+        mContext = EGL_NO_CONTEXT;
     }
 }
 
@@ -204,9 +183,9 @@ MaybeError ContextEGL::Initialize(wgpu::BackendType backend,
     // The attrib list is finished with an EGL_NONE tag.
     attribs.push_back(EGL_NONE);
 
-    mState.context =
+    mContext =
         egl.CreateContext(mDisplay->GetDisplay(), contextConfig, EGL_NO_CONTEXT, attribs.data());
-    DAWN_TRY(CheckEGL(egl, mState.context != EGL_NO_CONTEXT, "eglCreateContext"));
+    DAWN_TRY(CheckEGL(egl, mContext != EGL_NO_CONTEXT, "eglCreateContext"));
 
     // When EGL_KHR_surfaceless_context is not supported, we need to create a pbuffer to act
     // as an offscreen surface.
@@ -244,14 +223,14 @@ void ContextEGL::RequestRequiredExtensionsExplicitly() {
 
     const EGLFunctions& egl = mDisplay->egl.get();
     // Copied from third_party/angle/include/GLES/gl.h
-    typedef void(KHRONOS_APIENTRY * PFNGLREQUESTEXTENSIONANGLEPROC)(const GLchar* name);
+    using RequestExtensionProc = void(KHRONOS_APIENTRY*)(const char*);
 
     auto proc = egl.GetProcAddress("glRequestExtensionANGLE");
     if (!proc) {
         return;
     }
 
-    auto glRequestExtension = reinterpret_cast<PFNGLREQUESTEXTENSIONANGLEPROC>(proc);
+    auto glRequestExtension = reinterpret_cast<RequestExtensionProc>(proc);
 
     // src/dawn/native/opengl/supported_extensions.json
     glRequestExtension("GL_OES_texture_stencil8");
@@ -265,138 +244,25 @@ void ContextEGL::RequestRequiredExtensionsExplicitly() {
     glRequestExtension("GL_EXT_multisampled_render_to_texture");
 }
 
-bool ContextEGL::IsInScopedMakeCurrent() const {
-    // TODO(451928481): This should ideally check `eglGetCurrentContext() == mState.context`,
-    // but that is not possible until all legacy call sites are updated to use
-    // `ScopedMakeCurrent` instead of `DeprecatedMakeCurrent`. This thread-local tracks if the
-    // context was made current via a scope and can be removed after the refactor.
-    return gCurrentContextInScope == this;
+ContextGL::State ContextEGL::GetCurrentState() const {
+    const EGLFunctions& egl = mDisplay->egl.get();
+    return {egl.GetCurrentContext(), egl.GetCurrentSurface(EGL_DRAW),
+            egl.GetCurrentSurface(EGL_READ), egl.GetCurrentDisplay()};
 }
 
-bool ContextEGL::IsNotCurrentOnAnotherThread() const {
-#if defined(DAWN_ENABLE_ASSERTS)
-    return mCurrentThread == std::thread::id() || mCurrentThread == std::this_thread::get_id();
-#else
-    // For non-assert builds, assuming not current on another thread.
-    // This function is intended to be used by DAWN_ASSERT.
-    return true;
-#endif
+ContextGL::State ContextEGL::GetOffscreenState() const {
+    return {mContext, mOffscreenSurface, mOffscreenSurface, mDisplay->GetDisplay()};
 }
 
-void ContextEGL::DeprecatedMakeCurrent() {
-    IgnoreErrors(MakeContextCurrent(mDisplay.Get(), mState));
+MaybeError ContextEGL::ApplyState(const State& state) {
+    const EGLFunctions& egl = mDisplay->egl.get();
+    EGLDisplay display = state.display == EGL_NO_DISPLAY ? mDisplay->GetDisplay() : state.display;
+    return CheckEGL(egl, egl.MakeCurrent(display, state.draw, state.read, state.context),
+                    "eglMakeCurrent");
 }
 
-// ScopedSetCurrentSurface
-
-[[nodiscard]] ContextEGL::ScopedSetCurrentSurface ContextEGL::SetCurrentSurfaceScope(
-    EGLSurface surface) {
-    return {this, surface};
-}
-
-ContextEGL::ScopedSetCurrentSurface::ScopedSetCurrentSurface(ContextEGL* context,
-                                                             EGLSurface surface)
-    : mContext(context) {
-    mContext->mState.drawSurface = surface;
-    mContext->mState.readSurface = surface;
-}
-
-ContextEGL::ScopedSetCurrentSurface::~ScopedSetCurrentSurface() {
-    mContext->mState.drawSurface = mContext->mOffscreenSurface;
-    mContext->mState.readSurface = mContext->mOffscreenSurface;
-}
-
-// ContextState
-
-bool ContextEGL::ContextState::operator==(const ContextState& other) const {
-    return context == other.context && drawSurface == other.drawSurface &&
-           readSurface == other.readSurface;
-}
-
-bool ContextEGL::ContextState::operator!=(const ContextState& other) const {
-    return !(*this == other);
-}
-
-// ScopedMakeCurrent
-
-ContextEGL::ScopedMakeCurrent::ScopedMakeCurrent(ContextEGL* context) : mContext(context) {}
-
-ContextEGL::ScopedMakeCurrent::ScopedMakeCurrent(ScopedMakeCurrent&& src)
-    : mContext(std::move(src.mContext)),
-      mPrevState(std::move(src.mPrevState)),
-      mLock(std::move(src.mLock)) {
-    src.mContext = nullptr;
-}
-
-ContextEGL::ScopedMakeCurrent& ContextEGL::ScopedMakeCurrent::operator=(ScopedMakeCurrent&& src) {
-    if (&src == this) {
-        return *this;
-    }
-    mContext = std::move(src.mContext);
-    src.mContext = nullptr;
-    mPrevState = std::move(src.mPrevState);
-    mLock = std::move(src.mLock);
-    return *this;
-}
-
-ContextEGL::ScopedMakeCurrent::~ScopedMakeCurrent() {
-    auto result = End();
-    DAWN_ASSERT(result.IsSuccess());
-    IgnoreErrors(std::move(result));
-}
-
-MaybeError ContextEGL::ScopedMakeCurrent::Initialize() {
-    if (!mContext) {
-        return {};
-    }
-    mLock = std::unique_lock<std::mutex>(mContext->mExclusiveMakeCurrentMutex);
-
-    mPrevState.context = mContext->mDisplay->egl->GetCurrentContext();
-    mPrevState.drawSurface = mContext->mDisplay->egl->GetCurrentSurface(EGL_DRAW);
-    mPrevState.readSurface = mContext->mDisplay->egl->GetCurrentSurface(EGL_READ);
-
-    // Assert that the context is not current on another thread.
-    DAWN_ASSERT(mContext->IsNotCurrentOnAnotherThread());
-
-    if (mPrevState != mContext->mState) {
-        auto result = MakeContextCurrent(mContext->mDisplay.Get(), mContext->mState);
-        if (DAWN_UNLIKELY(result.IsError())) {
-            mContext = nullptr;
-            return result;
-        }
-    }
-
-#if defined(DAWN_ENABLE_ASSERTS)
-    mContext->mCurrentThread = std::this_thread::get_id();
-#endif
-
-    gCurrentContextInScope = mContext;
-    return {};
-}
-
-MaybeError ContextEGL::ScopedMakeCurrent::End() {
-    if (!mContext) {
-        return {};
-    }
-
-    MaybeError result;
-    if (mContext->mBindContextOnlyDuringUse && mPrevState != mContext->mState) {
-        // Unmake current this context so that other threads can use it.
-        result = MakeContextCurrent(mContext->mDisplay.Get(), mPrevState);
-
-#if defined(DAWN_ENABLE_ASSERTS)
-        mContext->mCurrentThread = {};
-#endif
-    }
-    gCurrentContextInScope = nullptr;
-    mContext = nullptr;
-    return result;
-}
-
-ResultOrError<ContextEGL::ScopedMakeCurrent> ContextEGL::MakeCurrent() {
-    ScopedMakeCurrent scopedMakeCurrent(IsInScopedMakeCurrent() ? nullptr : this);
-    DAWN_TRY(scopedMakeCurrent.Initialize());
-    return std::move(scopedMakeCurrent);
+ResultOrError<ContextGL::ScopedMakeCurrent> ContextEGL::MakeCurrentWithSurface(EGLSurface surface) {
+    return MakeCurrentForPresentation(surface);
 }
 
 }  // namespace dawn::native::opengl

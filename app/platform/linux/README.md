@@ -32,10 +32,11 @@ Other distributions use different package names and may need compatibility
 packages for the listed library ABIs. Their local source builds continue to
 use the dependencies and glibc supplied by that distribution.
 
-Install the appropriate vendor GPU driver as well. Both X11 and Wayland windows
-are supported. Dawn prefers a core adapter (typically Vulkan). `[GFX] Backend=opengl`
-or `Backend=opengles` selects a GL backend in compatibility mode. Headless
-SDL drivers such as `dummy` cannot create a presentation surface. ALSA and
+Install the appropriate vendor GPU driver as well. Dawn prefers a core adapter
+(typically Vulkan). `[GFX] Backend=opengl` selects desktop OpenGL 4.4 or newer in
+compatibility mode. Both X11 and native Wayland use `libEGL.so.1`; Wayland also
+uses `libwayland-egl.so.1`. `Backend=opengles` selects the separate OpenGL ES
+backend. Headless SDL drivers such as `dummy` cannot create a presentation surface. ALSA and
 PulseAudio provide native sound. HTTPS/WSS verify peers using OpenSSL's system
 trust store (EL8's default `/etc/pki/tls`). On distributions with a different CA
 layout, use e.g. `SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt ./Game`.
@@ -117,10 +118,16 @@ For local headless checks, install `xvfb xauth mesa-vulkan-drivers`, then:
 
 ```sh
 xvfb-run -a python3 tools/tests/gpu/run.py --engine build/linux-amd64/app/Game --backend vulkan
-xvfb-run -a python3 tools/tests/gpu/run.py --engine build/linux-amd64/app/Game --backend opengl
+xvfb-run -a python3 tools/tests/gpu/run.py --engine build/linux-amd64/app/Game --backend opengl --video-driver x11
 xvfb-run -a python3 tools/tests/network/run.py --engine build/linux-amd64/app/Game --backend vulkan
 ```
 
-To run a real game in an existing Wayland desktop/WSLg session, launch its
-`Game` executable with `SDL_VIDEO_DRIVER=wayland`. Software rendering in CI
-does not replace testing a real GPU or audio device.
+In an existing Wayland desktop or WSLg session, test the native EGL path with:
+
+```sh
+python3 tools/tests/gpu/run.py --engine build/linux-amd64/app/Game \
+  --backend opengl --video-driver wayland --vsync
+```
+
+For a real game, launch `Game` with `SDL_VIDEO_DRIVER=wayland`. Software
+rendering in CI does not replace testing a real GPU or audio device.

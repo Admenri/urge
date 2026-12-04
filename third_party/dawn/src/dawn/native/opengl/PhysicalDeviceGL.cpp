@@ -37,11 +37,15 @@
 #include "src/dawn/common/GPUInfo.h"
 #include "src/dawn/native/ChainUtils.h"
 #include "src/dawn/native/Instance.h"
+#include "src/dawn/native/Surface.h"
 #include "src/dawn/native/opengl/ContextEGL.h"
 #include "src/dawn/native/opengl/DeviceGL.h"
 #include "src/dawn/native/opengl/DisplayEGL.h"
 #include "src/dawn/native/opengl/SwapChainEGL.h"
 #include "src/dawn/native/opengl/UtilsGL.h"
+#if defined(DAWN_ENABLE_BACKEND_WGL)
+#include "src/dawn/native/opengl/ContextWGL.h"
+#endif
 #include "src/utils/compiler.h"
 
 namespace dawn::native::opengl {
@@ -121,18 +125,50 @@ ResultOrError<Ref<PhysicalDevice>> PhysicalDevice::Create(wgpu::BackendType back
                                     /*forceES31AndMinExtensions*/ forceES31AndMinExtensions,
                                     /*bindContextOnlyDuringUse*/ true, angleVirtualizationGroup));
 
-    ContextEGL::ScopedMakeCurrent scopedCurrentContext;
-    DAWN_TRY_ASSIGN(scopedCurrentContext, context->MakeCurrent());
-    // Needed to request extensions here to initialize supported gl extensions set
-    context->RequestRequiredExtensionsExplicitly();
-
+    GLGetProcProc getProc = display->egl->GetProcAddress;
     Ref<PhysicalDevice> physicalDevice =
         AcquireRef(new PhysicalDevice(backendType, std::move(display), angleVirtualizationGroup));
-    DAWN_TRY(physicalDevice->Initialize());
-
-    DAWN_TRY(scopedCurrentContext.End());
-
+    DAWN_TRY(InitializeWithContext(physicalDevice.Get(), context.get(), getProc));
     return physicalDevice;
+}
+
+#if defined(DAWN_ENABLE_BACKEND_WGL)
+ResultOrError<Ref<PhysicalDevice>> PhysicalDevice::CreateWGL(const Surface* surface) {
+    POINT origin{};
+    int pixelFormat = 0;
+    if (surface) {
+        DAWN_INVALID_IF(surface->GetType() != Surface::Type::WindowsHWND,
+                        "Desktop OpenGL on Windows requires a Win32 HWND.");
+        HWND window = static_cast<HWND>(surface->GetHWND());
+        RECT rect{};
+        DAWN_TRY(CheckWGL(GetWindowRect(window, &rect), "GetWindowRect for WGL"));
+        origin = {rect.left, rect.top};
+        HDC dc = GetDC(window);
+        DAWN_TRY(CheckWGL(dc != nullptr, "GetDC for WGL discovery"));
+        pixelFormat = GetPixelFormat(dc);
+        ReleaseDC(window, dc);
+    }
+
+    std::unique_ptr<ContextWGL> context;
+    DAWN_TRY_ASSIGN(context, ContextWGL::Create(origin, pixelFormat, /*robust=*/true));
+    auto device = AcquireRef(new PhysicalDevice(wgpu::BackendType::OpenGL, nullptr, EGL_DONT_CARE));
+    device->mWGLOrigin = origin;
+    device->mWGLPixelFormat = context->GetPixelFormat();
+    device->mWGLHasSwapControl = context->HasSwapControl();
+    DAWN_TRY(InitializeWithContext(device.Get(), context.get(), ContextWGL::GetProc));
+    return device;
+}
+#endif
+
+MaybeError PhysicalDevice::InitializeWithContext(PhysicalDevice* device,
+                                                  ContextGL* context,
+                                                  GLGetProcProc getProc) {
+    ContextGL::ScopedMakeCurrent current;
+    DAWN_TRY_ASSIGN(current, context->MakeCurrent());
+    context->RequestRequiredExtensionsExplicitly();
+    DAWN_TRY(device->mFunctions.Initialize(getProc));
+    DAWN_TRY(device->Initialize());
+    return current.End();
 }
 
 PhysicalDevice::PhysicalDevice(wgpu::BackendType backendType,
@@ -152,8 +188,6 @@ bool PhysicalDevice::SupportsExternalImages() const {
 }
 
 MaybeError PhysicalDevice::InitializeImpl() {
-    DAWN_TRY(mFunctions.Initialize(mDisplay->egl->GetProcAddress));
-
     // In some cases (like like of EGL_KHR_create_context) we don't know before this point that we
     // got a GL context that supports the required version. Check it now.
     switch (GetBackendType()) {
@@ -256,21 +290,23 @@ void PhysicalDevice::InitializeSupportedFeaturesImpl() {
         EnableFeature(Feature::TextureCompressionETC2);
     }
 
-    if (mDisplay->egl->HasExt(EGLExt::DisplayTextureShareGroup)) {
-        EnableFeature(dawn::native::Feature::ANGLETextureSharing);
-    }
-
-    if (mDisplay->egl->HasExt(EGLExt::ImageNativeBuffer) &&
-        mDisplay->egl->HasExt(EGLExt::GetNativeClientBuffer)) {
-        EnableFeature(dawn::native::Feature::SharedTextureMemoryAHardwareBuffer);
-    }
-
-    if (mDisplay->egl->HasExt(EGLExt::WaitSync) &&
-        mFunctions.IsGLExtensionSupported("GL_OES_EGL_sync")) {
-        if (mDisplay->egl->HasExt(EGLExt::NativeFenceSync)) {
-            EnableFeature(dawn::native::Feature::SharedFenceSyncFD);
+    if (mDisplay) {
+        if (mDisplay->egl->HasExt(EGLExt::DisplayTextureShareGroup)) {
+            EnableFeature(dawn::native::Feature::ANGLETextureSharing);
         }
-        EnableFeature(dawn::native::Feature::SharedFenceEGLSync);
+
+        if (mDisplay->egl->HasExt(EGLExt::ImageNativeBuffer) &&
+            mDisplay->egl->HasExt(EGLExt::GetNativeClientBuffer)) {
+            EnableFeature(dawn::native::Feature::SharedTextureMemoryAHardwareBuffer);
+        }
+
+        if (mDisplay->egl->HasExt(EGLExt::WaitSync) &&
+            mFunctions.IsGLExtensionSupported("GL_OES_EGL_sync")) {
+            if (mDisplay->egl->HasExt(EGLExt::NativeFenceSync)) {
+                EnableFeature(dawn::native::Feature::SharedFenceSyncFD);
+            }
+            EnableFeature(dawn::native::Feature::SharedFenceEGLSync);
+        }
     }
 
     // Non-zero baseInstance requires at least desktop OpenGL 4.2, and it is not supported in
@@ -538,6 +574,16 @@ ResultOrError<Ref<DeviceBase>> PhysicalDevice::CreateDeviceImpl(
 
     bool useRobustness = !deviceToggles.IsEnabled(Toggle::DisableRobustness);
 
+#if defined(DAWN_ENABLE_BACKEND_WGL)
+    if (!mDisplay) {
+        std::unique_ptr<ContextWGL> context;
+        DAWN_TRY_ASSIGN(context,
+                        ContextWGL::Create(mWGLOrigin, mWGLPixelFormat, useRobustness));
+        return Device::Create(adapter, descriptor, mFunctions, std::move(context), deviceToggles,
+                              std::move(lostEvent));
+    }
+#endif
+
     // Workaround: Imagination EGL 1.5 drivers do not support the new robustness enum.
     // Use the pre-1.5 extension enum instead.
     bool disableEGL15Robustness = mVendorId == gpu_info::kVendorID_ImgTec;
@@ -562,24 +608,45 @@ bool PhysicalDevice::SupportsFeatureLevel(wgpu::FeatureLevel featureLevel,
 
 ResultOrError<PhysicalDeviceSurfaceCapabilities> PhysicalDevice::GetSurfaceCapabilities(
     InstanceBase*,
-    const Surface*) const {
+    const Surface* surface) const {
     PhysicalDeviceSurfaceCapabilities capabilities;
 
     capabilities.usages = wgpu::TextureUsage::RenderAttachment |
                           wgpu::TextureUsage::StorageBinding | wgpu::TextureUsage::TextureBinding |
                           wgpu::TextureUsage::CopySrc | wgpu::TextureUsage::CopyDst;
 
+#if defined(DAWN_ENABLE_BACKEND_WGL)
+    if (!mDisplay) {
+        DAWN_INVALID_IF(surface->GetType() != Surface::Type::WindowsHWND,
+                        "WGL presentation requires a Win32 HWND.");
+        capabilities.formats = {wgpu::TextureFormat::RGBA8Unorm};
+        capabilities.presentModes = {wgpu::PresentMode::Fifo};
+        if (mWGLHasSwapControl) {
+            capabilities.presentModes.push_back(wgpu::PresentMode::Immediate);
+        }
+        capabilities.alphaModes = {wgpu::CompositeAlphaMode::Opaque};
+        return capabilities;
+    }
+#endif
+
+    bool supportsImmediate = true;
     for (wgpu::TextureFormat format : mDisplay->GetPotentialSurfaceFormats()) {
-        if (mDisplay->ChooseConfig(EGL_WINDOW_BIT, format) != kNoConfig) {
+        EGLConfig config = mDisplay->ChooseConfigForSurface(surface, format);
+        if (config != kNoConfig) {
             capabilities.formats.push_back(format);
+            EGLint minSwapInterval = 1;
+            supportsImmediate &=
+                mDisplay->egl->GetConfigAttrib(mDisplay->GetDisplay(), config,
+                                              EGL_MIN_SWAP_INTERVAL, &minSwapInterval) &&
+                minSwapInterval == 0;
         }
     }
+    DAWN_INVALID_IF(capabilities.formats.empty(), "No compatible EGL config for %s.", surface);
 
-    capabilities.presentModes = {
-        wgpu::PresentMode::Fifo,
-        wgpu::PresentMode::Immediate,
-        wgpu::PresentMode::Mailbox,
-    };
+    capabilities.presentModes = {wgpu::PresentMode::Fifo};
+    if (supportsImmediate) {
+        capabilities.presentModes.push_back(wgpu::PresentMode::Immediate);
+    }
 
     capabilities.alphaModes = {
         wgpu::CompositeAlphaMode::Opaque,

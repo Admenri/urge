@@ -61,7 +61,7 @@ class Device final : public DeviceBase {
     static ResultOrError<Ref<Device>> Create(AdapterBase* adapter,
                                              const UnpackedPtr<DeviceDescriptor>& descriptor,
                                              const OpenGLFunctions& functions,
-                                             std::unique_ptr<ContextEGL> context,
+                                             std::unique_ptr<ContextGL> context,
                                              const TogglesState& deviceToggles,
                                              Ref<DeviceBase::DeviceLostEvent>&& lostEvent);
     ~Device() override;
@@ -180,7 +180,7 @@ class Device final : public DeviceBase {
     template <typename Fn>
     auto ExecuteGL(ExecutionQueueBase::SubmitMode submitMode, Fn&& work)
         -> std::invoke_result_t<Fn, const OpenGLFunctions&> {
-        ContextEGL::ScopedMakeCurrent scopedCurrentContext;
+        ContextGL::ScopedMakeCurrent scopedCurrentContext;
         DAWN_TRY_ASSIGN(scopedCurrentContext, mContext->MakeCurrent());
 
         MarkGLUsed(submitMode);
@@ -202,7 +202,9 @@ class Device final : public DeviceBase {
     // Helper functions to get access to relevant EGL objects.
     const EGLFunctions& GetEGL(bool makeCurrent) const;
     EGLDisplay GetEGLDisplay() const;
-    ContextEGL* GetContext() const;
+    bool HasEGLDisplay() const;
+    ContextEGL* GetContextEGL() const;
+    ContextGL* GetContext() const;
 
     const GLFormat& GetGLFormat(const Format& format);
 
@@ -247,7 +249,7 @@ class Device final : public DeviceBase {
     Device(AdapterBase* adapter,
            const UnpackedPtr<DeviceDescriptor>& descriptor,
            const OpenGLFunctions& functions,
-           std::unique_ptr<ContextEGL> context,
+           std::unique_ptr<ContextGL> context,
            const TogglesState& deviceToggles,
            Ref<DeviceBase::DeviceLostEvent>&& lostEvent);
 
@@ -300,7 +302,7 @@ class Device final : public DeviceBase {
     MutexProtected<std::vector<GLWorkFunc>> mPendingGLWorkList;
 
     GLFormatTable mFormatTable;
-    std::unique_ptr<ContextEGL> mContext;
+    std::unique_ptr<ContextGL> mContext;
     float mMaxTextureMaxAnisotropy = 0;
 
     // Maintain an internal uniform buffer to store extra information needed by shader emulation for

@@ -3,7 +3,12 @@ package com.admenri.urge;
 import android.app.Activity;
 import android.content.pm.ActivityInfo;
 import android.content.pm.ApplicationInfo;
+import android.os.Build;
 import android.util.Log;
+import android.view.View;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.view.inputmethod.InputMethodManager;
 
 import org.libsdl.app.SDLActivity;
 
@@ -55,9 +60,16 @@ public class URGEActivity extends SDLActivity {
     private static final int ORIENTATION_LANDSCAPE = 1;
     private static final int ORIENTATION_PORTRAIT = 2;
 
+    // Keep in sync with core/input/text_input.cc.
+    private static final int COMMAND_SHOW_TEXT_INPUT = COMMAND_USER + 1;
+
     /** Called by SDL's command handler on the Android UI thread. */
     @Override
     protected boolean onUnhandledMessage(int command, Object param) {
+        if (command == COMMAND_SHOW_TEXT_INPUT) {
+            showTextInputKeyboard();
+            return true;
+        }
         if (command != COMMAND_SET_SCREEN_ORIENTATION || !(param instanceof Integer)) {
             return super.onUnhandledMessage(command, param);
         }
@@ -72,6 +84,33 @@ public class URGEActivity extends SDLActivity {
             default:
                 return false;
         }
+    }
+
+    private void showTextInputKeyboard() {
+        View editor = mTextEdit;
+        if (editor == null || !editor.isFocused()) {
+            return;
+        }
+
+        if (Build.VERSION.SDK_INT >= 30) {
+            WindowInsetsController controller = editor.getWindowInsetsController();
+            if (controller != null) {
+                // Unlike the immediate IMM request, this can wait until the
+                // window has control of the IME insets.
+                controller.show(WindowInsets.Type.ime());
+                return;
+            }
+        }
+
+        // Retry after SDL's focus change has reached the input method manager.
+        editor.post(() -> {
+            if (editor.isFocused() && editor.hasWindowFocus()) {
+                InputMethodManager imm = getSystemService(InputMethodManager.class);
+                if (imm != null) {
+                    imm.showSoftInput(editor, 0);
+                }
+            }
+        });
     }
 
     /**

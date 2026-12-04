@@ -682,6 +682,7 @@ if (DAWN_ENABLE_OPENGL)
         "opengl/CommandBufferGL.h"
         "opengl/ComputePipelineGL.h"
         "opengl/ContextEGL.h"
+        "opengl/ContextGL.h"
         "opengl/DeviceGL.h"
         "opengl/DisplayEGL.h"
         "opengl/EGLFunctions.h"
@@ -719,6 +720,7 @@ if (DAWN_ENABLE_OPENGL)
         "opengl/CommandBufferGL.cpp"
         "opengl/ComputePipelineGL.cpp"
         "opengl/ContextEGL.cpp"
+        "opengl/ContextGL.cpp"
         "opengl/DeviceGL.cpp"
         "opengl/DisplayEGL.cpp"
         "opengl/EGLFunctions.cpp"
@@ -743,6 +745,12 @@ if (DAWN_ENABLE_OPENGL)
         "opengl/UtilsEGL.cpp"
         "opengl/UtilsGL.cpp"
     )
+
+    if (DAWN_ENABLE_WGL)
+        list(APPEND private_headers "opengl/ContextWGL.h" "opengl/SwapChainWGL.h")
+        list(APPEND sources "opengl/ContextWGL.cpp" "opengl/SwapChainWGL.cpp")
+        list(APPEND conditional_private_depends opengl32 gdi32)
+    endif()
 
     list(APPEND conditional_private_depends dawn_khronos_platform)
 endif()

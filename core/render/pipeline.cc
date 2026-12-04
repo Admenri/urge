@@ -484,10 +484,12 @@ struct VertexOutput {
   @builtin(position) position: vec4<f32>,
   @location(0) v_texcoord: vec2<f32>,
   @location(1) v_color: vec4<f32>,
-  @location(2) @interpolate(flat) v_blend_color: vec4<f32>,
-  @location(3) @interpolate(flat) v_blend_tone: vec4<f32>,
-  @location(4) @interpolate(flat) v_bush_depth: f32,
-  @location(5) @interpolate(flat) v_bush_opacity: f32,
+  // Every vertex of a sprite has the same values; either provoking vertex
+  // works, including on compatibility devices.
+  @location(2) @interpolate(flat, either) v_blend_color: vec4<f32>,
+  @location(3) @interpolate(flat, either) v_blend_tone: vec4<f32>,
+  @location(4) @interpolate(flat, either) v_bush_depth: f32,
+  @location(5) @interpolate(flat, either) v_bush_opacity: f32,
 };
 
 @vertex
@@ -521,10 +523,10 @@ const ShaderSource kFS_SpriteBatch = {
 struct FragmentInput {
   @location(0) v_texcoord: vec2<f32>,
   @location(1) v_color: vec4<f32>,
-  @location(2) @interpolate(flat) v_blend_color: vec4<f32>,
-  @location(3) @interpolate(flat) v_blend_tone: vec4<f32>,
-  @location(4) @interpolate(flat) v_bush_depth: f32,
-  @location(5) @interpolate(flat) v_bush_opacity: f32,
+  @location(2) @interpolate(flat, either) v_blend_color: vec4<f32>,
+  @location(3) @interpolate(flat, either) v_blend_tone: vec4<f32>,
+  @location(4) @interpolate(flat, either) v_bush_depth: f32,
+  @location(5) @interpolate(flat, either) v_bush_opacity: f32,
 };
 
 fn apply_tint(color: vec4<f32>,

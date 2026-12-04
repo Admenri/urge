@@ -234,8 +234,13 @@ Result<SuccessType> Raise(core::ir::Module& module, const Options& options) {
     TINT_CHECK_RESULT(core::ir::transform::DemoteToHelper(module));
 
     TINT_CHECK_RESULT(raise::BinaryPolyfill(module));
-    // Must come after zero-init as it will add builtins
-    TINT_CHECK_RESULT(raise::BuiltinPolyfill(module));
+    // Must come after zero-init as it will add builtins. Desktop GLSL did not add
+    // the integer/bool overloads of mix until version 4.50.
+    const auto& version = options.version;
+    const bool polyfill_integer_mix =
+        version.IsDesktop() && (version.major_version < 4 ||
+                                (version.major_version == 4 && version.minor_version < 5));
+    TINT_CHECK_RESULT(raise::BuiltinPolyfill(module, polyfill_integer_mix));
 
     {
         // Must come after DirectVariableAccess

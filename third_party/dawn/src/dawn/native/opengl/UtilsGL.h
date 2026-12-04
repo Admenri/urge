@@ -34,6 +34,14 @@
 
 namespace dawn::native::opengl {
 struct OpenGLFunctions;
+class Texture;
+class TextureView;
+
+MaybeError BlitToDefaultFramebuffer(const OpenGLFunctions& gl,
+                                   TextureView& view,
+                                   const Texture& texture,
+                                   GLsizei width,
+                                   GLsizei height);
 
 GLuint ToOpenGLCompareFunction(wgpu::CompareFunction compareFunction);
 GLint GetStencilMaskFromStencilFormat(wgpu::TextureFormat depthStencilFormat);

@@ -66,6 +66,9 @@ ResultOrError<Ref<Queue>> Queue::Create(Device* device, const QueueDescriptor* d
 }
 
 Queue::Queue(Device* device, const QueueDescriptor* descriptor) : QueueBase(device, descriptor) {
+    if (!device->HasEGLDisplay()) {
+        return;
+    }
     const auto& egl = device->GetEGL(false);
 
     if (egl.HasExt(EGLExt::NativeFenceSync)) {
@@ -190,40 +193,32 @@ void Queue::SetNeedsFenceSync() {
     mHasPendingUnsignaledCommands = true;
 }
 
+ResultOrError<bool> Queue::Fence::Wait(const OpenGLFunctions& gl, Nanoseconds timeout) const {
+    if (eglSync) {
+        EGLenum status;
+        DAWN_TRY_ASSIGN(status, eglSync->ClientWait(gl, EGL_SYNC_FLUSH_COMMANDS_BIT, timeout));
+        return status == EGL_CONDITION_SATISFIED;
+    }
+    GLenum status = gl.ClientWaitSync(glSync, 0, uint64_t{timeout});
+    DAWN_INVALID_IF(status == GL_WAIT_FAILED, "glClientWaitSync failed.");
+    return status == GL_ALREADY_SIGNALED || status == GL_CONDITION_SATISFIED;
+}
+
 ResultOrError<ExecutionSerial> Queue::WaitForQueueSerialImpl(ExecutionSerial waitSerial,
-                                                             Nanoseconds timeout) {
+                                                            Nanoseconds timeout) {
     Device* device = ToBackend(GetDevice());
-    // This function is called after all dependent GL commands have been flushed in
-    // Queue::SubmitImpl(), it's safe to use ExecuteGL().
+    // All dependent GL commands have already been flushed in Queue::SubmitImpl().
     return device->ExecuteGL(SubmitMode::Passive, [&](const OpenGLFunctions& gl) -> auto {
         return mFencesInFlight.Use([&](auto fencesInFlight) -> ResultOrError<ExecutionSerial> {
-            Ref<WrappedEGLSync> sync;
-            ExecutionSerial completedSerial = kWaitSerialTimeout;
-            for (auto it = fencesInFlight->begin(); it != fencesInFlight->end(); ++it) {
-                if (it->second >= waitSerial) {
-                    sync = it->first;
-                    completedSerial = it->second;
-                    break;
+            for (const auto& fence : *fencesInFlight) {
+                if (fence.serial >= waitSerial) {
+                    bool ready;
+                    DAWN_TRY_ASSIGN(ready, fence.Wait(gl, timeout));
+                    return ready ? fence.serial : kWaitSerialTimeout;
                 }
             }
-            if (sync == nullptr) {
-                // Fence sync not found. This serial must have already completed.
-                // Return a success status.
-                return waitSerial;
-            }
-
-            // Wait for the fence sync.
-            GLenum result;
-            DAWN_TRY_ASSIGN(result, sync->ClientWait(gl, EGL_SYNC_FLUSH_COMMANDS_BIT, timeout));
-
-            switch (result) {
-                case EGL_TIMEOUT_EXPIRED:
-                    return kWaitSerialTimeout;
-                case EGL_CONDITION_SATISFIED:
-                    return completedSerial;
-                default:
-                    DAWN_UNREACHABLE();
-            }
+            // No fence for this serial means that it has already completed.
+            return waitSerial;
         });
     });
 }
@@ -235,18 +230,23 @@ MaybeError Queue::SubmitFenceSync() {
     Device* device = ToBackend(GetDevice());
     return device->EnqueueAndFlushGL(
         SubmitMode::Passive, [&](const OpenGLFunctions& gl) -> MaybeError {
-            Ref<WrappedEGLSync> sync;
-            DisplayEGL* display = ToBackend(device->GetPhysicalDevice())->GetDisplay();
-            DAWN_TRY_ASSIGN(sync, WrappedEGLSync::Create(display, gl, mEGLSyncType, {}));
-
-            // Signal the sync if it is EGL_SYNC_REUSABLE_KHR. On the other hand,
-            // EGL_SYNC_FENCE_KHR has its signal scheduled on creation.
-            if (mEGLSyncType == EGL_SYNC_REUSABLE_KHR) {
-                DAWN_TRY(sync->Signal(gl, EGL_SIGNALED));
+            Fence fence{};
+            if (device->HasEGLDisplay()) {
+                DisplayEGL* display = ToBackend(device->GetPhysicalDevice())->GetDisplay();
+                DAWN_TRY_ASSIGN(fence.eglSync, WrappedEGLSync::Create(display, gl, mEGLSyncType, {}));
+                if (mEGLSyncType == EGL_SYNC_REUSABLE_KHR) {
+                    DAWN_TRY(fence.eglSync->Signal(gl, EGL_SIGNALED));
+                }
+            } else {
+                fence.glSync = gl.FenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
+                DAWN_INVALID_IF(!fence.glSync, "glFenceSync failed.");
+                // The WGL context can be unbound before the fence is waited on. Make sure
+                // the GPU can see the sync and all the preceding work.
+                gl.Flush();
             }
-
             IncrementLastSubmittedCommandSerial();
-            mFencesInFlight->emplace_back(sync, GetLastSubmittedCommandSerial());
+            fence.serial = GetLastSubmittedCommandSerial();
+            mFencesInFlight->push_back(std::move(fence));
             mHasPendingUnsignaledCommands = false;
 
             return {};
@@ -257,6 +257,7 @@ ResultOrError<Ref<SharedFence>> Queue::GetOrCreateSharedFence(ExecutionSerial la
                                                               wgpu::SharedFenceType type) {
     Ref<WrappedEGLSync> sync;
 
+    DAWN_ASSERT(ToBackend(GetDevice())->HasEGLDisplay());
     EGLenum requestedSyncType = EGLSyncTypeFromSharedFenceType(type);
     // We can use the internal syncs if their type is compatible. All internal syncs are valid for
     // SharedFenceType::EGLSync otherwise the more specific type must match
@@ -267,8 +268,8 @@ ResultOrError<Ref<SharedFence>> Queue::GetOrCreateSharedFence(ExecutionSerial la
         // Look for an existing sync that can represent this serial.
         sync = mFencesInFlight.Use([&](auto fencesInFlight) -> Ref<WrappedEGLSync> {
             for (auto it = fencesInFlight->begin(); it != fencesInFlight->end(); ++it) {
-                if (it->second >= lastUsageSerial) {
-                    return it->first;
+                if (it->serial >= lastUsageSerial) {
+                    return it->eglSync;
                 }
             }
             return {};
@@ -322,19 +323,17 @@ ResultOrError<ExecutionSerial> Queue::CheckAndUpdateCompletedSerials() {
         return mFencesInFlight.Use([&](auto fencesInFlight) -> ResultOrError<ExecutionSerial> {
             ExecutionSerial fenceSerial{0u};
             while (!fencesInFlight->empty()) {
-                auto [sync, tentativeSerial] = fencesInFlight->front();
-
-                // Fence are added in order, so we can stop searching as soon
-                // as we see one that's not ready.
-                GLenum result;
-                DAWN_TRY_ASSIGN(result,
-                                sync->ClientWait(gl, EGL_SYNC_FLUSH_COMMANDS_BIT, Nanoseconds(0u)));
-                if (result == EGL_TIMEOUT_EXPIRED) {
+                const Fence& fence = fencesInFlight->front();
+                // Fences are ordered: stop at the first one that is not ready.
+                bool ready;
+                DAWN_TRY_ASSIGN(ready, fence.Wait(gl, Nanoseconds(0u)));
+                if (!ready) {
                     return fenceSerial;
                 }
-                // Update fenceSerial since fence is ready.
-                fenceSerial = tentativeSerial;
-
+                fenceSerial = fence.serial;
+                if (fence.glSync) {
+                    gl.DeleteSync(fence.glSync);
+                }
                 fencesInFlight->pop_front();
             }
             return fenceSerial;

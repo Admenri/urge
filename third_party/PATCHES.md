@@ -30,11 +30,17 @@
 - 补丁：按绝对路径查找失败后，裸 DLL 名只查 System32。`LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR`
   不能和裸名称一起使用，否则加载内置的 `d3dcompiler_47.dll` 会报 Windows 错误 87。
 
-## `dawn` —— Linux GL 后端加载系统 EGL 运行库
+## `dawn` —— Windows WGL 和 Linux 原生 EGL 的桌面 OpenGL 支持
 
-- 文件：`src/dawn/native/opengl/BackendGL.cpp`。
-- 补丁：Linux 加载 `libEGL.so.1`；运行环境不必安装提供 `libEGL.so` 链接的开发包。
-  Android 仍使用 NDK 的 `libEGL.so`。
+- Windows 桌面默认编译 OpenGL 后端。未显式传入 EGL 入口点时使用系统 WGL、离屏 pbuffer
+  和 GL 同步对象；通过 HWND 呈现，不需要 ANGLE。显式传入 EGL 的用法不变。
+- Linux 加载系统 `libEGL.so.1`，按 SDL 窗口选择 X11 或 Wayland 的 EGL 显示连接；X11
+  匹配窗口的实际 visual，Wayland 动态加载 `libwayland-egl.so.1` 并管理 `wl_egl_window`。
+  Android 仍使用 NDK 的 `libEGL.so`，macOS 仍使用 Metal。
+- EGL 和 WGL 呈现都在有锁的 current-context 作用域内完成，把 WebGPU 纹理翻转后 blit
+  到窗口缓冲区，并在退出时恢复原来的上下文/绘制目标。桌面 GL 继续要求 OpenGL 4.4。
+- Tint 在桌面 GLSL 4.50 之前用条件分支代替整数和布尔 `mix`，避免 OpenGL 4.4 驱动误把
+  WGSL `select`（包括整数除法保护生成的 `select`）解析为浮点调用。
 
 ## `ruby` —— Emscripten 上 `rb_execarg_commandline` 只有声明没有定义
 

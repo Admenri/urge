@@ -34,6 +34,7 @@
 #include "dawn/native/OpenGLBackend.h"
 #include "src/dawn/native/ChainUtils.h"
 #include "src/dawn/native/Instance.h"
+#include "src/dawn/native/Surface.h"
 #include "src/dawn/native/opengl/DisplayEGL.h"
 #include "src/dawn/native/opengl/PhysicalDeviceGL.h"
 
@@ -133,11 +134,29 @@ std::vector<Ref<PhysicalDeviceBase>> Backend::DiscoverPhysicalDevices(
             DisplayEGL::CreateFromProcAndDisplay(GetType(), glGetProcOptions->getProc,
                                                  glGetProcOptions->display),
             angleVirtualizationGroup));
+#if defined(DAWN_ENABLE_BACKEND_WGL)
+    } else if (GetType() == wgpu::BackendType::OpenGL) {
+        auto discover = [&]() -> MaybeError {
+            Ref<PhysicalDevice> device;
+            DAWN_TRY_ASSIGN(device, PhysicalDevice::CreateWGL(options->compatibleSurface));
+            devices.push_back(std::move(device));
+            return {};
+        };
+        SwallowDiscoveryError(discover());
+#endif
     } else {
-        SwallowDiscoveryError(
-            AppendNewDeviceFrom(DisplayEGL::CreateFromDynamicLoading(
-                                    GetType(), kEGLLib, GetInstance()->GetRuntimeSearchPaths()),
-                                angleVirtualizationGroup));
+        const auto& paths = GetInstance()->GetRuntimeSearchPaths();
+        auto createDisplay = [&]() -> ResultOrError<Ref<DisplayEGL>> {
+#if defined(DAWN_USE_X11) || defined(DAWN_USE_WAYLAND)
+            const Surface* surface = options->compatibleSurface;
+            if (surface && (surface->GetType() == Surface::Type::XlibWindow ||
+                            surface->GetType() == Surface::Type::WaylandSurface)) {
+                return DisplayEGL::CreateFromSurface(GetType(), kEGLLib, paths, surface);
+            }
+#endif
+            return DisplayEGL::CreateFromDynamicLoading(GetType(), kEGLLib, paths);
+        };
+        SwallowDiscoveryError(AppendNewDeviceFrom(createDisplay(), angleVirtualizationGroup));
     }
 
     return devices;
