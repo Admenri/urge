@@ -294,8 +294,10 @@ inline void CheckNumericElement(VALUE value) {
   }
   if (!RB_INTEGER_TYPE_P(value))
     rb_raise(rb_eTypeError, "%s", "expected numeric vector elements");
+  // FromUnchecked uses NUM2LL for Integer inputs even for float/double
+  // vectors. Raise here, before TakeVectorOf owns any native storage.
+  const long long number = NUM2LL(value);
   if constexpr (std::is_integral<Ty>::value) {
-    const long long number = NUM2LL(value);
     if (number < static_cast<long long>((std::numeric_limits<Ty>::min)()) ||
         number > static_cast<long long>((std::numeric_limits<Ty>::max)()))
       rb_raise(rb_eRangeError, "vector element out of range");
