@@ -23,6 +23,7 @@
 #include "core/system/filesystem.h"
 
 #include <limits>
+#include <mutex>
 
 #include "SDL3/SDL_error.h"
 #include "SDL3/SDL_system.h"
@@ -156,6 +157,48 @@ bool SetPhysFSError() {
   return SDL_SetError("%s", PHYSFS_getErrorByCode(PHYSFS_getLastErrorCode()));
 }
 
+// SDL destroys its stream even on a close error, but PhysFS keeps a file
+// open if flushing the write failed. Keep only the raw handles until the
+// next write attempt, and refuse to open more files while the error persists.
+std::mutex pending_close_mutex;
+std::vector<PHYSFS_File*> pending_closes;
+bool retrying_closes = false;
+
+bool CloseFile(PHYSFS_File* file) {
+  if (PHYSFS_close(file))
+    return true;
+
+  SetPhysFSError();
+  std::lock_guard lock(pending_close_mutex);
+  pending_closes.push_back(file);
+  return false;
+}
+
+bool RetryPendingCloses() {
+  // PhysFS can call back into IOService while holding its own lock. Don't
+  // hold our mutex across a call into PhysFS.
+  std::vector<PHYSFS_File*> files;
+  {
+    std::lock_guard lock(pending_close_mutex);
+    if (retrying_closes)
+      return SDL_SetError("Previous writes are still being flushed");
+    if (pending_closes.empty())
+      return true;
+    retrying_closes = true;
+    files.swap(pending_closes);
+  }
+
+  bool ok = true;
+  for (auto* file : files) {
+    if (!CloseFile(file))
+      ok = false;
+  }
+
+  std::lock_guard lock(pending_close_mutex);
+  retrying_closes = false;
+  return ok;
+}
+
 SDL_IOStream* WrapperRWops(PHYSFS_File* handle) {
   SDL_IOStreamInterface iface;
   SDL_INIT_INTERFACE(&iface);
@@ -225,12 +268,12 @@ SDL_IOStream* WrapperRWops(PHYSFS_File* handle) {
     return PHYSFS_flush(static_cast<PHYSFS_File*>(userdata)) || SetPhysFSError();
   };
   iface.close = [](void* userdata) {
-    return PHYSFS_close(static_cast<PHYSFS_File*>(userdata)) || SetPhysFSError();
+    return CloseFile(static_cast<PHYSFS_File*>(userdata));
   };
 
   auto* stream = SDL_OpenIO(&iface, handle);
   if (!stream)
-    PHYSFS_close(handle);
+    CloseFile(handle);
   return stream;
 }
 
@@ -314,12 +357,15 @@ IOService::IOService(URGE_EXCEPT, const std::string& argv0) {
 
 IOService::~IOService() {
   archive::Unregister();
+  RetryPendingCloses();
+  // deinit takes over all remaining handles, even on a partial shutdown.
+  pending_closes.clear();
   PHYSFS_deinit();
   urge_bundle::SetPassword("");
 }
 
 bool IOService::SetWritePath(const std::string& path) {
-  return !!PHYSFS_setWriteDir(path.c_str());
+  return RetryPendingCloses() && PHYSFS_setWriteDir(path.c_str());
 }
 
 int32_t IOService::AddLoadPath(const std::string& new_path,
@@ -447,6 +493,11 @@ SDL_IOStream* IOService::OpenReadRaw(URGE_EXCEPT, const std::string& filename) {
 }
 
 SDL_IOStream* IOService::OpenWrite(URGE_EXCEPT, const std::string& filename) {
+  if (!RetryPendingCloses()) {
+    exception_state.Throw(ExceptionState::kStreamError,
+                          "Cannot finish previous write: {}", SDL_GetError());
+    return {};
+  }
   PHYSFS_File* file = PHYSFS_openWrite(filename.c_str());
   if (!file) {
     exception_state.Throw(ExceptionState::kIOError, "{}: {}",

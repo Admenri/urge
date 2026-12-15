@@ -189,8 +189,14 @@ RB_FUNC(save_data) {
   {
     urge::ExceptionState exception_state;
     auto stream = urge::IOService::Get().OpenWrite(exception_state, filename);
-    if (stream)
-      SDL_SaveFile_IO(stream, bytes, length, true);
+    if (stream) {
+      // SDL_SaveFile_IO does not propagate errors from automatic close.
+      const bool written = SDL_SaveFile_IO(stream, bytes, length, false);
+      const bool closed = SDL_CloseIO(stream);
+      if (!written || !closed)
+        exception_state.Throw(urge::ExceptionState::kStreamError,
+                              "Cannot save {}: {}", filename, SDL_GetError());
+    }
     RaiseException(exception_state);
   }
   RB_GC_GUARD(path);

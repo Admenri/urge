@@ -307,7 +307,13 @@ void Image::SaveFile(URGE_EXCEPT, std::string filename) {
     return;
 
   auto* stream = IOService::Get().OpenWrite(exception_state, filename);
-  IMG_SavePNG_IO(image_, stream, true);
+  if (!stream)
+    return;
+  const bool written = IMG_SavePNG_IO(image_, stream, false);
+  const bool closed = SDL_CloseIO(stream);
+  if (!written || !closed)
+    exception_state.Throw(ExceptionState::kStreamError, "Cannot save {}: {}",
+                          filename, SDL_GetError());
 }
 
 void Image::DisposeObject() {
