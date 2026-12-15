@@ -15,12 +15,18 @@ ROOT = Path(__file__).resolve().parents[3]
 pack_script = runpy.run_path(str(ROOT / "tools/tests/network/run.py"))["pack_script"]
 
 
+def gpu_log_value(text: str, field: str) -> str:
+    marker = f"[GPU] {field}: "
+    return next((line.partition(marker)[2].strip() for line in text.splitlines() if marker in line), "")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--engine", type=Path, required=True)
     parser.add_argument("--output", type=Path, default=Path("build/gpu-integration"))
     parser.add_argument("--rgss", type=int, nargs="+", choices=(1, 2, 3), default=(1, 2, 3))
     parser.add_argument("--backend", default="")
+    parser.add_argument("--video-driver", default="", help="Select and verify the SDL video driver")
     parser.add_argument("--timeout", type=float, default=60)
     args = parser.parse_args()
     if not 0 < args.timeout <= 300 or any(c in args.backend for c in "\r\n"):
@@ -47,6 +53,8 @@ def main() -> int:
         env = {key: value for key, value in os.environ.items()
                if not key.upper().startswith(("RUBY", "URGE_", "SDL_"))}
         env.update(SDL_AUDIO_DRIVER="dummy", URGE_CRASH_DIALOG="0", URGE_CRASH_DIR=str(directory))
+        if args.video_driver:
+            env["SDL_VIDEO_DRIVER"] = args.video_driver
         print(f"Running RGSS{version}: {directory}", flush=True)
         with (directory / "engine-output.txt").open("wb") as output:
             child = subprocess.Popen([str(target)], cwd=directory, env=env,
@@ -62,17 +70,25 @@ def main() -> int:
         log = directory / "Game.log"
         text = log.read_text(encoding="utf-8", errors="replace") if log.exists() else ""
         print(result, end="", flush=True)
-        if args.backend:
-            actual = next((line.rsplit("[GPU] Backend: ", 1)[1]
-                           for line in text.splitlines() if "[GPU] Backend: " in line), "")
-            if actual.lower().replace(" ", "") != args.backend.lower():
-                result += "FAIL requested backend was not selected\n"
-                print(f"FAIL requested {args.backend}; selected {actual or 'no backend'}", flush=True)
+        driver = gpu_log_value(text, "SDL video driver")
+        actual = gpu_log_value(text, "Backend")
+        print(f"SDL video driver: {driver or 'none'}, GPU backend: {actual or 'none'}", flush=True)
+        if args.video_driver and driver != args.video_driver:
+            result += "FAIL requested SDL video driver was not selected\n"
+            print(f"FAIL expected SDL video driver {args.video_driver}", flush=True)
+        if not actual or actual == "Null":
+            result += "FAIL no rendering backend\n"
+            print("FAIL no rendering backend", flush=True)
+        elif args.backend and actual.lower().replace(" ", "") != args.backend.lower():
+            result += "FAIL requested backend was not selected\n"
+            print(f"FAIL expected backend {args.backend}", flush=True)
         if "[GPU] validation/device error" not in text or not (directory / "validation-recovered.txt").exists():
             result += "FAIL GPU validation callback/recovery was not exercised\n"
             print("FAIL GPU validation callback/recovery was not exercised", flush=True)
         if code != 0 or "FAIL" in result or "ALL_OK" not in result:
             passed = False
+            details = (directory / "engine-output.txt").read_text(encoding="utf-8", errors="replace")
+            print("\n".join(details.splitlines()[-25:]), flush=True)
             print(f"FAIL RGSS{version}; engine exit code {code}", flush=True)
     print(f"Artifacts: {root}", flush=True)
     return int(not passed)

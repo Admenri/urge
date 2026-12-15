@@ -110,7 +110,7 @@ cd urge
 git submodule update --init --recursive
 ```
 
-仓库自带 `.github/workflows/build.yml`：推送 `master` 或手动触发时，构建 Windows x64、Linux amd64、macOS arm64、Emscripten 包（含 `build_mapping.py`）与 Android arm64 APK，产物在 Actions 的 Artifacts 中下载。`v*` 标签通过 `.github/workflows/release.yml` 调用同一构建流程，并将产物附加到 GitHub Release。Linux 包使用 Ubuntu 24.04 构建，保留可执行权限，并在 Xvfb / Mesa 软件 Vulkan 下测试解包后的程序。
+仓库自带 `.github/workflows/build.yml`：推送 `master` 或手动触发时，构建 Windows x64、Linux amd64、macOS arm64、Emscripten 包（含 `build_mapping.py`）与 Android arm64 APK，产物在 Actions 的 Artifacts 中下载。`v*` 标签通过 `.github/workflows/release.yml` 调用同一构建流程，并将产物附加到 GitHub Release。Linux 包在 manylinux 2.28 容器中构建，保留可执行权限。容器退出后，同一台 Ubuntu 24.04 运行器会解包并通过 Xvfb 和 Mesa 测试 Vulkan、OpenGL 与自动后端选择。
 
 ### 2.3 Windows（x64）
 

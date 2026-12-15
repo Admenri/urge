@@ -7,7 +7,7 @@ cmake --build --preset win64-vendored-ruby --target Game
 python -I tools/tests/gpu/run.py --engine build/win64-vendored-ruby/app/RelWithDebInfo/Game.exe
 ```
 
-可用 `--rgss 3` 单独运行，`--backend d3d12` 更换图形后端（默认自动选择）。每个进程默认限时 60 秒；日志和逐项结果保存在输出打印的 `build/gpu-integration/run-*` 目录。断言失败、进程退出或未实际触发验证错误回调均返回非零状态。
+可用 `--rgss 3` 单独运行，`--backend d3d12` 更换图形后端（默认自动选择）。用 `--video-driver x11` 或 `--video-driver wayland` 指定并核验 SDL 视频驱动。自动选择后端时也会检查是否误用了无法绘制画面的 Null 后端。每个进程默认限时 60 秒；日志和逐项结果保存在输出打印的 `build/gpu-integration/run-*` 目录。断言失败、进程退出或未实际触发验证错误回调均返回非零状态。
 
 ## 覆盖内容
 

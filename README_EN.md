@@ -107,7 +107,7 @@ If the clone is missing submodules:
 git submodule update --init --recursive
 ```
 
-The repository ships `.github/workflows/build.yml`: pushes to `master` and manual runs build Windows x64, Linux amd64, macOS arm64, an Emscripten bundle (including `build_mapping.py`) and an Android arm64 APK, downloadable from the run's Artifacts. `v*` tags use `.github/workflows/release.yml` to call the same build workflow and attach the artifacts to GitHub Release. Linux builds use Ubuntu 24.04, preserve executable permissions, and test the extracted binary under Xvfb / Mesa software Vulkan.
+The repository ships `.github/workflows/build.yml`: pushes to `master` and manual runs build Windows x64, Linux amd64, macOS arm64, an Emscripten bundle (including `build_mapping.py`) and an Android arm64 APK, downloadable from the run's Artifacts. `v*` tags use `.github/workflows/release.yml` to call the same build workflow and attach the artifacts to GitHub Release. Linux builds run in a manylinux 2.28 container and preserve executable permissions. After the container exits, the same Ubuntu 24.04 runner extracts the archive and tests Vulkan, OpenGL and automatic backend selection with Xvfb and Mesa.
 
 ### 2.3 Windows (x64)
 

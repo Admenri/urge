@@ -106,14 +106,17 @@ Linux executable still needs Linux runtime libraries, not Windows DLLs.
 
 ## CI and local regression checks
 
-The `linux-amd64` job in `.github/workflows/build.yml` uses an Ubuntu runner
-with a `manylinux_2_28_x86_64` container. It verifies glibc 2.28, prepares its
-CI-only static dependencies, packages the binary, checks the ELF symbol
-versions and shared-library allowlist, extracts it, and tests the packaged executable using
-Xvfb and Mesa's software drivers (`RH_SW_VULKAN=1` enables EL8's lavapipe).
-It reuses the existing GPU regression suite
-for both Vulkan and OpenGL, plus loopback Fetch/WebSocket tests for RGSS1,
-RGSS2 and RGSS3. The reusable build workflow is called by
+The `linux-amd64` job in `.github/workflows/build.yml` runs on Ubuntu 24.04.
+It invokes `.github/scripts/linux-build.sh` in a `manylinux_2_28_x86_64`
+container to build the static dependencies, compile and package the executable,
+and check the glibc symbol versions and shared-library allowlist.
+
+The Ubuntu runner then extracts the archive, compares the executable with the
+checked binary and runs the tests under Xvfb. The runner provides a newer Mesa
+because EL8's Lavapipe lacks image array dynamic indexing required by Dawn.
+Tests cover Vulkan, OpenGL and loopback Fetch/WebSocket for RGSS1, RGSS2 and
+RGSS3. A separate RGSS3 check hides Vulkan drivers to exercise automatic
+selection of a rendering backend. The reusable build workflow is called by
 `.github/workflows/release.yml` for `v*` tags; the tarball is attached alongside
 the existing platform assets.
 
@@ -129,7 +132,7 @@ In an existing Wayland desktop or WSLg session, test the native EGL path with:
 
 ```sh
 python3 tools/tests/gpu/run.py --engine build/linux-amd64/app/Game \
-  --backend opengl --video-driver wayland --vsync
+  --backend opengl --video-driver wayland
 ```
 
 For a real game, launch `Game` with `SDL_VIDEO_DRIVER=wayland`. Software
