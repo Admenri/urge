@@ -33,7 +33,10 @@ packages for the listed library ABIs. Their local source builds continue to
 use the dependencies and glibc supplied by that distribution.
 
 Install the appropriate vendor GPU driver as well. Dawn prefers a core adapter
-(typically Vulkan). `[GFX] Backend=opengl` selects desktop OpenGL 4.4 or newer in
+(typically Vulkan). If no core adapter is available, automatic selection tries
+compatibility mode, including OpenGL and OpenGL ES. URGE disables Dawn's Null
+backend because it cannot render game frames. If no usable adapter is found,
+startup reports an error. `[GFX] Backend=opengl` selects desktop OpenGL 4.4 or newer in
 compatibility mode. Both X11 and native Wayland use `libEGL.so.1`; Wayland also
 uses `libwayland-egl.so.1`. `Backend=opengles` selects the separate OpenGL ES
 backend. Headless SDL drivers such as `dummy` cannot create a presentation surface. ALSA and

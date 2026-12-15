@@ -318,6 +318,9 @@ else()
     # Abseil chooses its own runtime; match URGE's static CRT.
     set(ABSL_MSVC_STATIC_RUNTIME ON)
   endif()
+  # A Null adapter satisfies the Core request without rendering, preventing
+  # automatic selection from retrying with OpenGL/ES in compatibility mode.
+  set(DAWN_ENABLE_NULL OFF CACHE BOOL "Enable Dawn's Null backend" FORCE)
   add_subdirectory(dawn EXCLUDE_FROM_ALL)
   target_link_libraries(urge-webgpu INTERFACE dawn::webgpu_dawn)
   foreach(backend D3D11 D3D12 METAL VULKAN DESKTOP_GL OPENGLES)
