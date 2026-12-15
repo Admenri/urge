@@ -814,12 +814,12 @@ BINDING_ATTR_OBJECT_REF(Bitmap,
                         CheckObject);
 
 // Attribute: sampler (RefPtr<GPUSampler>)
-BINDING_ATTR_OBJECT_REF(Bitmap,
-                        urge::Bitmap,
-                        Sampler,
-                        urge::GPUSampler,
-                        kGPUSamplerDataType,
-                        CheckObject);
+BINDING_DISPOSABLE_ATTR_OBJECT_REF(Bitmap,
+                                   urge::Bitmap,
+                                   Sampler,
+                                   urge::GPUSampler,
+                                   kGPUSamplerDataType,
+                                   CheckObject);
 
 void InitBitmapBindingAppend(VALUE klass);
 

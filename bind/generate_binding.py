@@ -1212,6 +1212,23 @@ def emit_attribute_getter(entry: dict, attr: dict, static: bool) -> list[str]:
     return lines
 
 
+# Only cache references that are released by DisposeObject here. Sprite's
+# bitmap and the tilemap proxies must remain readable after disposal.
+DISPOSABLE_ATTRIBUTES = {
+    "Node": {"Parent"},
+    "Bitmap": {"Sampler"},
+    "Plane": {"Viewport", "Bitmap"},
+    "Sprite": {"Viewport", "Effect"},
+    "Viewport": {"Effect"},
+    "Geometry": {"Viewport", "Bitmap", "Effect"},
+    "TilemapXP": {"Viewport"},
+    "TilemapVX": {"Viewport"},
+    "WindowXP": {"Viewport", "Windowskin", "Contents"},
+    "WindowVX": {"Viewport", "Windowskin", "Contents"},
+    "World3D": {"Scene", "Camera", "Graph"},
+}
+
+
 def attr_macro(entry: dict, attr: dict, static: bool, marshalable: set[str]) -> str:
     cpp_type = attr["cpp_type"]
     name = attr["cpp_name"]
@@ -1245,8 +1262,8 @@ def attr_macro(entry: dict, attr: dict, static: bool, marshalable: set[str]) -> 
             return "BINDING_ATTR_OBJECT_REF_EXC(%s, urge::%s, %s, urge::%s, "                    "k%sDataType, %s);" % (
                        owner, owner, name, inner, inner, check)
         macro = "BINDING_ATTR_OBJECT" if inner in marshalable else "BINDING_ATTR_OBJECT_REF"
-        if owner in ("WindowXP", "WindowVX") and name in ("Viewport", "Windowskin", "Contents"):
-            macro = "BINDING_WINDOW_ATTR_OBJECT_REF"
+        if name in DISPOSABLE_ATTRIBUTES.get(owner, ()):
+            macro = "BINDING_DISPOSABLE_ATTR_OBJECT_REF"
         return "%s(%s, urge::%s, %s, urge::%s, k%sDataType, %s);" % (
             macro, owner, owner, name, inner, inner, check,
         )
@@ -1372,10 +1389,8 @@ def emit_class(model: Model, entry: dict) -> list[str]:
     # The data type of a derived class points at its base's so that a value of
     # it is accepted where the base is expected; only an exported base has a
     # data type to point at.  See cruby_utils.h / Bindgen.md.
-    type_macro = ("RB_DEF_WINDOW_TYPE_INHERIT" if name in ("WindowXP", "WindowVX")
-                  else "RB_DEF_TYPE_INHERIT")
     declaration = (
-        "%s(%s, %s);" % (type_macro, name, parent)
+        "RB_DEF_TYPE_INHERIT(%s, %s);" % (name, parent)
         if parent
         else "RB_DEF_TYPE(%s);" % name
     )

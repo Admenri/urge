@@ -72,20 +72,26 @@ void CheckDisposedInstanceData(VALUE self) {
     rb_raise(g_rgss_exception, "disposed %s", type->name);
 }
 
-VALUE GetWindowCachedAttribute(VALUE self, const char* name) {
+VALUE GetDisposableAttribute(VALUE self, const char* name) {
   auto* wrapper = GetNativeWrapper(self);
-  const VALUE cache = wrapper ? wrapper->window_attributes : Qnil;
+  const VALUE cache = wrapper ? wrapper->disposable_attributes : Qnil;
   return NIL_P(cache) ? Qnil : rb_hash_aref(cache, ID2SYM(rb_intern(name)));
 }
 
-void SetWindowCachedAttribute(VALUE self, const char* name, VALUE value) {
-  VALUE cache = GetNativeWrapper(self)->window_attributes;
+void SetDisposableAttribute(VALUE self, const char* name, VALUE value) {
+  VALUE cache = GetNativeWrapper(self)->disposable_attributes;
   if (NIL_P(cache)) {
     if (NIL_P(value) || OBJ_FROZEN(self))
       return;
     cache = rb_hash_new();
-    RB_OBJ_WRITE(self, &GetNativeWrapper(self)->window_attributes, cache);
+    RB_OBJ_WRITE(self, &GetNativeWrapper(self)->disposable_attributes, cache);
   }
+  // Node.parent and the RGSS viewport accessors refer to one native parent.
+  // Drop the other key so assigning through either cannot pin an old parent.
+  if (std::strcmp(name, "_Parent") == 0)
+    rb_hash_delete(cache, ID2SYM(rb_intern("_Viewport")));
+  else if (std::strcmp(name, "_Viewport") == 0)
+    rb_hash_delete(cache, ID2SYM(rb_intern("_Parent")));
   const VALUE key = ID2SYM(rb_intern(name));
   if (NIL_P(value))
     rb_hash_delete(cache, key);
@@ -93,9 +99,9 @@ void SetWindowCachedAttribute(VALUE self, const char* name, VALUE value) {
     rb_hash_aset(cache, key, value);
 }
 
-void ClearWindowAttributeCache(VALUE self) {
+void ClearDisposableAttributes(VALUE self) {
   if (auto* wrapper = GetNativeWrapper(self))
-    RB_OBJ_WRITE(self, &wrapper->window_attributes, Qnil);
+    RB_OBJ_WRITE(self, &wrapper->disposable_attributes, Qnil);
 }
 
 namespace {

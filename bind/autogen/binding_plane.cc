@@ -74,20 +74,20 @@ RB_FUNC(Plane_initialize) {
 }
 
 // Attribute: viewport (MaybePtr<Viewport>)
-BINDING_ATTR_OBJECT_REF(Plane,
-                        urge::Plane,
-                        Viewport,
-                        urge::Viewport,
-                        kViewportDataType,
-                        CheckMaybeObject);
+BINDING_DISPOSABLE_ATTR_OBJECT_REF(Plane,
+                                   urge::Plane,
+                                   Viewport,
+                                   urge::Viewport,
+                                   kViewportDataType,
+                                   CheckMaybeObject);
 
 // Attribute: bitmap (MaybePtr<Bitmap>)
-BINDING_ATTR_OBJECT_REF(Plane,
-                        urge::Plane,
-                        Bitmap,
-                        urge::Bitmap,
-                        kBitmapDataType,
-                        CheckMaybeObject);
+BINDING_DISPOSABLE_ATTR_OBJECT_REF(Plane,
+                                   urge::Plane,
+                                   Bitmap,
+                                   urge::Bitmap,
+                                   kBitmapDataType,
+                                   CheckMaybeObject);
 
 // Attribute: ox (int32_t)
 BINDING_ATTR_INT_TYPED(Plane, urge::Plane, OX, int32_t);

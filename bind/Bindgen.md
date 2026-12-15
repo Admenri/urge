@@ -649,16 +649,16 @@ unsigned 明确拒绝负数（含负浮点输入），不使用 `NUM2ULL` 的负
   （每次读取新建包装对象，因为引擎可能换一个指针出来）
 - 否则 → `BINDING_ATTR_OBJECT_REF`（包装对象缓存在 `@_<name>` 实例变量里，重复读取
   返回同一个 Ruby 对象，`equal?` 成立）
-- Window 的 `viewport`、`windowskin` 和 `contents` 缓存在原生包装记录里，由 GC 回调
-  追踪。释放会清空该记录中的缓存，重新初始化会装入新记录。
+- 随 `dispose` 失效的引用在生成器的 `DISPOSABLE_ATTRIBUTES` 中列出，例如
+  `Plane#bitmap`、`Node#parent` 和 `Window#contents`。这些属性使用
+  `BINDING_DISPOSABLE_ATTR_OBJECT_REF`，缓存在当前原生包装记录里。具体类型的
+  GC 回调负责标记和压缩时的更新，包括继承的属性。释放时清空缓存，重新初始化时
+  换用新记录，即使 Ruby 对象被冻结也能释放缓存。
+- `Sprite#bitmap` 和 Tilemap 的 `autotiles`、`bitmaps` 代理在释放后仍可读取，
+  因此继续保留对应的 Ruby 引用。释放一个对象时不主动销毁其他对象共享的资源。
 
-urge 中可 Marshal 的是 `Color`、`Rect`、`Tone`、`Table`；因此 `Sprite#src_rect`、
-`Sprite#color`、`Sprite#tone`、`Plane#color`、`Plane#tone`、`Viewport#rect`、
-`Viewport#color`、`Viewport#tone`、`Font#color`、`Font#out_color` 用 `BINDING_ATTR_OBJECT`，
-而 `Bitmap#font`、`Sprite#bitmap`/`#viewport`、`Plane#bitmap`/`#viewport`、
-`Viewport#color`(非 `RefPtr`)…等指向引擎持有对象的属性用 `BINDING_ATTR_OBJECT_REF`。
-`RefPtr<Vector3>`/`RefPtr<Vector4>`（`Node#position`/`#quaternion`/`#scale`）没有
-Marshal 定义，按同一规则走 `BINDING_ATTR_OBJECT_REF`。
+例如 `Sprite#src_rect`、`Plane#color` 和 `Viewport#tone` 使用 `BINDING_ATTR_OBJECT`，
+`Bitmap#font` 和 `Node#position` 使用 `BINDING_ATTR_OBJECT_REF`。
 
 导出区同时声明 `MARSHAL_DUMP` 和 `MARSHAL_LOAD` 的类（`Color`、`Rect`、`Table`、`Tone`）
 生成 `_dump` 实例方法与 `_load` 类方法：

@@ -135,28 +135,28 @@ BINDING_ATTR_INT_TYPED(World3D, urge::World3D, Width, int32_t);
 BINDING_ATTR_INT_TYPED(World3D, urge::World3D, Height, int32_t);
 
 // Attribute: scene (MaybePtr<Node3D>)
-BINDING_ATTR_OBJECT_REF(World3D,
-                        urge::World3D,
-                        Scene,
-                        urge::Node3D,
-                        kNode3DDataType,
-                        CheckMaybeObject);
+BINDING_DISPOSABLE_ATTR_OBJECT_REF(World3D,
+                                   urge::World3D,
+                                   Scene,
+                                   urge::Node3D,
+                                   kNode3DDataType,
+                                   CheckMaybeObject);
 
 // Attribute: camera (MaybePtr<Camera3D>)
-BINDING_ATTR_OBJECT_REF(World3D,
-                        urge::World3D,
-                        Camera,
-                        urge::Camera3D,
-                        kCamera3DDataType,
-                        CheckMaybeObject);
+BINDING_DISPOSABLE_ATTR_OBJECT_REF(World3D,
+                                   urge::World3D,
+                                   Camera,
+                                   urge::Camera3D,
+                                   kCamera3DDataType,
+                                   CheckMaybeObject);
 
 // Attribute: graph (MaybePtr<RenderGraph3D>)
-BINDING_ATTR_OBJECT_REF(World3D,
-                        urge::World3D,
-                        Graph,
-                        urge::RenderGraph3D,
-                        kRenderGraph3DDataType,
-                        CheckMaybeObject);
+BINDING_DISPOSABLE_ATTR_OBJECT_REF(World3D,
+                                   urge::World3D,
+                                   Graph,
+                                   urge::RenderGraph3D,
+                                   kRenderGraph3DDataType,
+                                   CheckMaybeObject);
 
 void InitWorld3DBindingAppend(VALUE klass);
 

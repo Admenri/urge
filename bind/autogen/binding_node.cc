@@ -112,12 +112,12 @@ BINDING_ATTR_INT_TYPED(Node, urge::Node, Z, int32_t);
 BINDING_ATTR_BOOL(Node, urge::Node, Visible);
 
 // Attribute: parent (MaybePtr<Node>)
-BINDING_ATTR_OBJECT_REF(Node,
-                        urge::Node,
-                        Parent,
-                        urge::Node,
-                        kNodeDataType,
-                        CheckMaybeObject);
+BINDING_DISPOSABLE_ATTR_OBJECT_REF(Node,
+                                   urge::Node,
+                                   Parent,
+                                   urge::Node,
+                                   kNodeDataType,
+                                   CheckMaybeObject);
 
 // Attribute: position (MaybePtr<Vector3>)
 BINDING_ATTR_OBJECT_REF(Node,

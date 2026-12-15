@@ -139,34 +139,34 @@ RB_FUNC(Geometry_SetColor) {
 }
 
 // Attribute: viewport (MaybePtr<Viewport>)
-BINDING_ATTR_OBJECT_REF(Geometry,
-                        urge::Geometry,
-                        Viewport,
-                        urge::Viewport,
-                        kViewportDataType,
-                        CheckMaybeObject);
+BINDING_DISPOSABLE_ATTR_OBJECT_REF(Geometry,
+                                   urge::Geometry,
+                                   Viewport,
+                                   urge::Viewport,
+                                   kViewportDataType,
+                                   CheckMaybeObject);
 
 // Attribute: capacity (int32_t)
 BINDING_ATTR_INT_TYPED_EXC(Geometry, urge::Geometry, Capacity, int32_t);
 
 // Attribute: bitmap (MaybePtr<Bitmap>)
-BINDING_ATTR_OBJECT_REF(Geometry,
-                        urge::Geometry,
-                        Bitmap,
-                        urge::Bitmap,
-                        kBitmapDataType,
-                        CheckMaybeObject);
+BINDING_DISPOSABLE_ATTR_OBJECT_REF(Geometry,
+                                   urge::Geometry,
+                                   Bitmap,
+                                   urge::Bitmap,
+                                   kBitmapDataType,
+                                   CheckMaybeObject);
 
 // Attribute: blend_type (int32_t)
 BINDING_ATTR_INT_TYPED(Geometry, urge::Geometry, BlendType, int32_t);
 
 // Attribute: effect (MaybePtr<Effect>)
-BINDING_ATTR_OBJECT_REF(Geometry,
-                        urge::Geometry,
-                        Effect,
-                        urge::Effect,
-                        kEffectDataType,
-                        CheckMaybeObject);
+BINDING_DISPOSABLE_ATTR_OBJECT_REF(Geometry,
+                                   urge::Geometry,
+                                   Effect,
+                                   urge::Effect,
+                                   kEffectDataType,
+                                   CheckMaybeObject);
 
 void InitGeometryBindingAppend(VALUE klass);
 

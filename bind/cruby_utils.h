@@ -20,6 +20,7 @@
 // Ruby's Windows remapping of access() collides with Dawn's C++ initializer.
 #undef access
 
+#include "core/common/disposable.h"
 #include "core/common/exception.h"
 #include "core/common/logger.h"
 #include "core/common/object.h"
@@ -38,7 +39,8 @@ namespace binding {
 struct NativeWrapper {
   urge::Object* object;
   VALUE self;
-  VALUE window_attributes = Qnil;
+  // Only references whose lifetime ends at dispose or reinitialization.
+  VALUE disposable_attributes = Qnil;
 };
 
 inline NativeWrapper* GetNativeWrapper(VALUE self) {
@@ -58,16 +60,18 @@ inline void ReleaseDataType(void* ptr) {
 
 void SyncNativeMemoryUsage();
 
-inline void MarkWindowAttributes(void* ptr) {
-  if (auto* wrapper = static_cast<NativeWrapper*>(ptr))
-    rb_gc_mark_movable(wrapper->window_attributes);
+inline void MarkDisposableAttributes(void* ptr) {
+  auto* wrapper = static_cast<NativeWrapper*>(ptr);
+  if (wrapper && !NIL_P(wrapper->disposable_attributes))
+    rb_gc_mark_movable(wrapper->disposable_attributes);
 }
 
 inline void CompactDataType(void* ptr) {
   if (auto* wrapper = static_cast<NativeWrapper*>(ptr)) {
     wrapper->self = rb_gc_location(wrapper->self);
-    if (!NIL_P(wrapper->window_attributes))
-      wrapper->window_attributes = rb_gc_location(wrapper->window_attributes);
+    if (!NIL_P(wrapper->disposable_attributes))
+      wrapper->disposable_attributes =
+          rb_gc_location(wrapper->disposable_attributes);
   }
 }
 
@@ -88,10 +92,12 @@ inline size_t DataTypeSize(const void* ptr) {
                CompactDataType, {}}, Parent, nullptr, 0}
 #define RB_DECL_TYPE(Klass) extern const rb_data_type_t k##Klass##DataType;
 #define RB_DEF_TYPE(Klass) RB_DATATYPE_PARENT(Klass, nullptr, nullptr)
-#define RB_DEF_TYPE_INHERIT(Klass, Parent) \
-  RB_DATATYPE_PARENT(Klass, &k##Parent##DataType, nullptr)
-#define RB_DEF_WINDOW_TYPE_INHERIT(Klass, Parent) \
-  RB_DATATYPE_PARENT(Klass, &k##Parent##DataType, MarkWindowAttributes)
+// Ruby uses the concrete type's mark callback even for inherited attributes.
+#define RB_DEF_TYPE_INHERIT(Klass, Parent)                                  \
+  RB_DATATYPE_PARENT(Klass, &k##Parent##DataType,                           \
+                     (std::is_base_of_v<urge::Disposable, urge::Klass>      \
+                          ? MarkDisposableAttributes                        \
+                          : nullptr))
 #define RB_FUNC(name) static VALUE name(int argc, VALUE* argv, VALUE self)
 
 extern VALUE g_reset_exception;
@@ -252,9 +258,9 @@ inline std::string CopyRubyString(VALUE string) {
 
 VALUE WrapOwnedString(std::string* value, bool binary);
 
-VALUE GetWindowCachedAttribute(VALUE self, const char* name);
-void SetWindowCachedAttribute(VALUE self, const char* name, VALUE value);
-void ClearWindowAttributeCache(VALUE self);
+VALUE GetDisposableAttribute(VALUE self, const char* name);
+void SetDisposableAttribute(VALUE self, const char* name, VALUE value);
+void ClearDisposableAttributes(VALUE self);
 
 template <typename Ty>
 struct VectorCodec;
@@ -626,6 +632,8 @@ inline Ty CheckInteger(VALUE value) {
       if (result)                                                                \
         result->AddRef();                                                        \
     }                                                                            \
+    if (!result && NIL_P(cached))                                                \
+      return Qnil;                                                               \
     if (WrapperMatches(cached, result, dataty)) {                                 \
       result->Release();                                                         \
       return cached;                                                             \
@@ -651,10 +659,10 @@ inline Ty CheckInteger(VALUE value) {
   BINDING_ATTR_OBJECT_REF_WITH_CACHE(ty, selfty, cap, objty, dataty,    \
                                      check, rb_iv_get, rb_iv_set)
 
-#define BINDING_WINDOW_ATTR_OBJECT_REF(ty, selfty, cap, objty, dataty, check) \
+#define BINDING_DISPOSABLE_ATTR_OBJECT_REF(ty, selfty, cap, objty, dataty, check) \
   BINDING_ATTR_OBJECT_REF_WITH_CACHE(ty, selfty, cap, objty, dataty, check,   \
-                                     GetWindowCachedAttribute,               \
-                                     SetWindowCachedAttribute)
+                                     GetDisposableAttribute,                 \
+                                     SetDisposableAttribute)
 
 #define BINDING_CLASS_ATTR_INT(ty, selfty, cap)                     \
   BINDING_CLASS_ATTR_INT_TYPED(ty, selfty, cap,                      \

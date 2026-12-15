@@ -204,12 +204,12 @@ RB_FUNC(TilemapVX_GetBitmap) {
 }
 
 // Attribute: viewport (MaybePtr<Viewport>)
-BINDING_ATTR_OBJECT_REF(TilemapVX,
-                        urge::TilemapVX,
-                        Viewport,
-                        urge::Viewport,
-                        kViewportDataType,
-                        CheckMaybeObject);
+BINDING_DISPOSABLE_ATTR_OBJECT_REF(TilemapVX,
+                                   urge::TilemapVX,
+                                   Viewport,
+                                   urge::Viewport,
+                                   kViewportDataType,
+                                   CheckMaybeObject);
 
 // Attribute: visible (bool)
 BINDING_ATTR_BOOL(TilemapVX, urge::TilemapVX, Visible);

@@ -32,7 +32,7 @@ namespace binding {
 // WindowXP  (core/scene/window_xp.h:49-92)
 // -------------------------------------------------------------------------
 
-RB_DEF_WINDOW_TYPE_INHERIT(WindowXP, Node);
+RB_DEF_TYPE_INHERIT(WindowXP, Node);
 
 RB_FUNC(WindowXP_initialize) {
   CheckInitializer(self, kWindowXPDataType);
@@ -92,28 +92,28 @@ RB_FUNC(WindowXP_Update) {
 BINDING_ATTR_BOOL(WindowXP, urge::WindowXP, Visible);
 
 // Attribute: viewport (MaybePtr<Viewport>)
-BINDING_WINDOW_ATTR_OBJECT_REF(WindowXP,
-                               urge::WindowXP,
-                               Viewport,
-                               urge::Viewport,
-                               kViewportDataType,
-                               CheckMaybeObject);
+BINDING_DISPOSABLE_ATTR_OBJECT_REF(WindowXP,
+                                   urge::WindowXP,
+                                   Viewport,
+                                   urge::Viewport,
+                                   kViewportDataType,
+                                   CheckMaybeObject);
 
 // Attribute: windowskin (MaybePtr<Bitmap>)
-BINDING_WINDOW_ATTR_OBJECT_REF(WindowXP,
-                               urge::WindowXP,
-                               Windowskin,
-                               urge::Bitmap,
-                               kBitmapDataType,
-                               CheckMaybeObject);
+BINDING_DISPOSABLE_ATTR_OBJECT_REF(WindowXP,
+                                   urge::WindowXP,
+                                   Windowskin,
+                                   urge::Bitmap,
+                                   kBitmapDataType,
+                                   CheckMaybeObject);
 
 // Attribute: contents (MaybePtr<Bitmap>)
-BINDING_WINDOW_ATTR_OBJECT_REF(WindowXP,
-                               urge::WindowXP,
-                               Contents,
-                               urge::Bitmap,
-                               kBitmapDataType,
-                               CheckMaybeObject);
+BINDING_DISPOSABLE_ATTR_OBJECT_REF(WindowXP,
+                                   urge::WindowXP,
+                                   Contents,
+                                   urge::Bitmap,
+                                   kBitmapDataType,
+                                   CheckMaybeObject);
 
 // Attribute: stretch (bool)
 BINDING_ATTR_BOOL(WindowXP, urge::WindowXP, Stretch);

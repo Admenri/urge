@@ -149,12 +149,12 @@ RB_FUNC(Sprite_Height) {
 }
 
 // Attribute: viewport (MaybePtr<Viewport>)
-BINDING_ATTR_OBJECT_REF(Sprite,
-                        urge::Sprite,
-                        Viewport,
-                        urge::Viewport,
-                        kViewportDataType,
-                        CheckMaybeObject);
+BINDING_DISPOSABLE_ATTR_OBJECT_REF(Sprite,
+                                   urge::Sprite,
+                                   Viewport,
+                                   urge::Viewport,
+                                   kViewportDataType,
+                                   CheckMaybeObject);
 
 // Attribute: bitmap (MaybePtr<Bitmap>)
 BINDING_ATTR_OBJECT_REF(Sprite,
@@ -237,12 +237,12 @@ BINDING_ATTR_OBJECT(Sprite,
                     CheckObject);
 
 // Attribute: effect (MaybePtr<Effect>)
-BINDING_ATTR_OBJECT_REF(Sprite,
-                        urge::Sprite,
-                        Effect,
-                        urge::Effect,
-                        kEffectDataType,
-                        CheckMaybeObject);
+BINDING_DISPOSABLE_ATTR_OBJECT_REF(Sprite,
+                                   urge::Sprite,
+                                   Effect,
+                                   urge::Effect,
+                                   kEffectDataType,
+                                   CheckMaybeObject);
 
 void InitSpriteBindingAppend(VALUE klass);
 

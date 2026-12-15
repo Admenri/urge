@@ -22,7 +22,7 @@ RB_FUNC(Disposable_DisposeCompat) {
   if (!RTYPEDDATA_DATA(self) && IsLegacyDisposable(self))
     return Qnil;
   GetSelfData<urge::Disposable, true>(self)->Dispose();
-  ClearWindowAttributeCache(self);
+  ClearDisposableAttributes(self);
   SyncNativeMemoryUsage();
   return Qnil;
 }

@@ -229,12 +229,12 @@ RB_FUNC(TilemapXP_GetAutotile) {
 }
 
 // Attribute: viewport (MaybePtr<Viewport>)
-BINDING_ATTR_OBJECT_REF(TilemapXP,
-                        urge::TilemapXP,
-                        Viewport,
-                        urge::Viewport,
-                        kViewportDataType,
-                        CheckMaybeObject);
+BINDING_DISPOSABLE_ATTR_OBJECT_REF(TilemapXP,
+                                   urge::TilemapXP,
+                                   Viewport,
+                                   urge::Viewport,
+                                   kViewportDataType,
+                                   CheckMaybeObject);
 
 // Attribute: visible (bool)
 BINDING_ATTR_BOOL(TilemapXP, urge::TilemapXP, Visible);

@@ -152,12 +152,12 @@ BINDING_ATTR_OBJECT(Viewport,
                     CheckObject);
 
 // Attribute: effect (MaybePtr<Effect>)
-BINDING_ATTR_OBJECT_REF(Viewport,
-                        urge::Viewport,
-                        Effect,
-                        urge::Effect,
-                        kEffectDataType,
-                        CheckMaybeObject);
+BINDING_DISPOSABLE_ATTR_OBJECT_REF(Viewport,
+                                   urge::Viewport,
+                                   Effect,
+                                   urge::Effect,
+                                   kEffectDataType,
+                                   CheckMaybeObject);
 
 void InitViewportBindingAppend(VALUE klass);
 
