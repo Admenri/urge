@@ -45,6 +45,11 @@ endif()
 
 target_sources(urge-core PRIVATE ${CORE_SOURCES})
 
+# Scope Metal's autoreleased objects to the surface presentation call.
+if(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+  set_source_files_properties(graphics/graphics.cc PROPERTIES LANGUAGE OBJCXX)
+endif()
+
 if(URGE_ENABLE_ARCHIVE_ENCRYPTION)
   target_sources(urge-core PRIVATE
     "${PROJECT_SOURCE_DIR}/admenri/archive.cc"

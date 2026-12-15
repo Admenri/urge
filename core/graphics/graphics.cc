@@ -988,6 +988,12 @@ void Graphics::PresentInternal(URGE_EXCEPT) {
   // presents implicitly after submission; native surfaces report success.
 #if defined(OS_EMSCRIPTEN)
   const bool presented = true;
+#elif defined(SDL_PLATFORM_MACOS)
+  // Dawn's Metal presentation creates autoreleased objects each frame.
+  bool presented;
+  @autoreleasepool {
+    presented = surface.Present() == wgpu::Status::Success;
+  }
 #else
   const bool presented = surface.Present() == wgpu::Status::Success;
 #endif
