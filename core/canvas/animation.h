@@ -27,10 +27,10 @@
 #include <vector>
 
 #include "SDL3_image/SDL_image.h"
-
 #include "core/canvas/image.h"
 #include "core/common/definition.h"
 #include "core/common/disposable.h"
+#include "core/common/native_memory_usage.h"
 #include "core/common/refptr.h"
 
 namespace urge {
@@ -59,8 +59,8 @@ class Animation : public Disposable {
 
  private:
   void DisposeObject() override;
-
   IMG_Animation* animation_ = nullptr;
+  NativeMemoryUsage memory_usage_;
 };
 
 }

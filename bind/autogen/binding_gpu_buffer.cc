@@ -122,6 +122,7 @@ RB_FUNC(GPUBuffer_Destroy) {
   {
     self_obj->Destroy();
   }
+  SyncNativeMemoryUsage();
 
   return Qnil;
 }

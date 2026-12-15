@@ -191,6 +191,7 @@ void VideoPlayer::Close() {
   packets_.clear();
   ReleaseQueues();
   std::vector<uint8_t>().swap(converted_);
+  converted_memory_.Set(0);
   std::vector<uint8_t>().swap(audio_);
   info_ = VideoTrackInfo();
 }
@@ -487,6 +488,7 @@ void VideoPlayer::ConvertCurrent() {
   else
     ConvertPicture<uint8_t>(picture, coefficients, shift, &converted_);
 
+  converted_memory_.Set(converted_.capacity());
   converted_width_ = picture.p.w;
   converted_height_ = picture.p.h;
   converted_valid_ = true;

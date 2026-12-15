@@ -28,6 +28,7 @@
 #include <vector>
 
 #include "core/common/definition.h"
+#include "core/common/native_memory_usage.h"
 #include "core/common/object.h"
 #include "core/common/refptr.h"
 
@@ -36,7 +37,6 @@ namespace urge {
 class NetworkBackend;
 class WebSocketImpl;
 class FetchImpl;
-
 URGE_BINDING()
 class NetworkEvent : public Object {
  public:
@@ -66,9 +66,9 @@ class NetworkEvent : public Object {
 
   int32_t type_ = Open;
   std::string data_;
+  NativeMemoryUsage data_memory_;
   int32_t code_ = 0;
-  std::string reason_;
-  std::string message_;
+  std::string reason_, message_;
 };
 
 URGE_BINDING()
@@ -160,12 +160,12 @@ class Fetch : public Object {
   void Attach(std::unique_ptr<FetchImpl> impl);
 
   std::string body_;
+  NativeMemoryUsage body_memory_;
   int32_t status_ = 0;
   std::string status_text_;
   std::string error_;
   float progress_ = 0.0f;
-  bool done_ = false;
-  bool success_ = false;
+  bool done_ = false, success_ = false;
   std::vector<std::string> headers_;
 
  private:

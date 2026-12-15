@@ -40,6 +40,15 @@ Animation::Animation(URGE_EXCEPT, std::string filename) {
                                   stream, true, ext.c_str());
                               return !!animation_;
                             });
+  if (animation_) {
+    uint64_t bytes = 0;
+    for (int i = 0; i < animation_->count; ++i) {
+      const auto* frame = animation_->frames[i];
+      if (frame && frame->pitch > 0 && frame->h > 0)
+        bytes += static_cast<uint64_t>(frame->pitch) * frame->h;
+    }
+    memory_usage_.Set(bytes);
+  }
 }
 
 Animation::~Animation() {
@@ -101,6 +110,7 @@ void Animation::DisposeObject() {
   if (animation_)
     IMG_FreeAnimation(animation_);
   animation_ = nullptr;
+  memory_usage_.Set(0);
 }
 
 }

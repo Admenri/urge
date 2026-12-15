@@ -193,6 +193,7 @@ void Video::Render(URGE_EXCEPT, RefPtr<Bitmap> target) {
   }
 
   scaled_.resize(static_cast<size_t>(target_width) * target_height * 4);
+  scaled_memory_.Set(scaled_.capacity());
   const uint32_t step_x = static_cast<uint32_t>(
       static_cast<uint64_t>(source_width) * kFixedPointOne / target_width);
   const uint32_t step_y = static_cast<uint32_t>(

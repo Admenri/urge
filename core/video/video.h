@@ -33,9 +33,9 @@
 #include "core/common/object.h"
 #include "core/common/refptr.h"
 #if URGE_ENABLE_VIDEO
+#include "core/common/native_memory_usage.h"
 #include "core/video/video_player.h"
 #endif
-
 namespace urge {
 
 URGE_BINDING()
@@ -77,10 +77,10 @@ class Video : public Object {
  private:
 #if URGE_ENABLE_VIDEO
   void SyncAudio();
-
   VideoPlayer player_;
   RefPtr<AudioStream> audio_;
   std::vector<uint8_t> scaled_;
+  NativeMemoryUsage scaled_memory_;
   bool audio_align_ = false;
 #endif
 };

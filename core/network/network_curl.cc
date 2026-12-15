@@ -577,7 +577,7 @@ class CurlFetchImpl final : public FetchImpl {
       if (!finished_)
         return;
 
-      self.body_ = std::move(result_body_);
+      PublishBody(self, std::move(result_body_));
       self.status_ = result_status_;
       self.status_text_ = std::move(result_status_text_);
       self.error_ = std::move(result_error_);

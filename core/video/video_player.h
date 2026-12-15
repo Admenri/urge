@@ -31,6 +31,7 @@
 #include <thread>
 #include <vector>
 
+#include "core/common/native_memory_usage.h"
 #include "core/video/video_decoder.h"
 #include "core/video/video_demuxer.h"
 
@@ -112,6 +113,7 @@ class VideoPlayer {
   std::vector<uint8_t> audio_;
 
   std::vector<uint8_t> converted_;
+  NativeMemoryUsage converted_memory_;
   int32_t converted_width_ = 0;
   int32_t converted_height_ = 0;
   bool converted_valid_ = false;

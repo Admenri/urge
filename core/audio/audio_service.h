@@ -38,6 +38,8 @@
 
 #include "miniaudio.h"
 
+#include "core/common/native_memory_usage.h"
+
 namespace urge {
 
 namespace audioformat {
@@ -103,6 +105,7 @@ class AudioClip {
 
   AudioService* service_ = nullptr;
   std::vector<uint8_t> bytes_;
+  NativeMemoryUsage memory_usage_;
   ma_decoder decoder_ = {};
   ma_sound sound_ = {};
   bool decoder_ready_ = false;

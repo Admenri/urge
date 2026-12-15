@@ -457,8 +457,10 @@ D/E/F 说明 raise 可以在这个帧里 try 的前后，所以**三段同处一
 `AttachOwnedObject`，在新数据成功安装后释放旧引用。Ruby 包装独占记录，原生
 对象只反向缓存该记录的地址；释放时只清除自己的缓存，压缩时更新记录里的 `VALUE`。
 
-`dsize` 用于报告包装和资源的可见大小。Bitmap、Image、Table 的分配压力由底层资源的
-`NativeMemoryUsage` 记录，原生引用在包装对象之后存活时也继续计入。显式释放和容量变化
+`dsize` 用于报告包装和资源的可见大小。底层资源通过 `NativeMemoryUsage` 记录分配压力，
+包括 Bitmap、Image、Table、IOStream、动画帧、音频文件、视频转换和缩放缓冲、
+GPUBuffer、已交付的 HTTP 响应体和 WebSocket 消息。原生引用在包装对象之后存活时
+也继续计入。显式释放和容量变化
 更新同一份记录。Ruby 线程在包装交接、相关变更调用和帧边界同步差额给 CRuby，原生
 析构函数和工作线程只维护字节计数。
 

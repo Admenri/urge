@@ -416,8 +416,11 @@ GPUBuffer::GPUBuffer(wgpu::Buffer buffer, bool mapped_at_creation)
     : buffer_(buffer),
       mapped_(mapped_at_creation),
       mapped_mode_(
-          mapped_at_creation ? static_cast<uint32_t>(wgpu::MapMode::Write) : 0),
-      mapped_size_(mapped_at_creation && buffer ? buffer.GetSize() : 0) {}
+          mapped_at_creation ? static_cast<uint32_t>(wgpu::MapMode::Write) : 0) {
+  const uint64_t size = buffer_ ? buffer_.GetSize() : 0;
+  mapped_size_ = mapped_ ? size : 0;
+  memory_usage_.Set(size);
+}
 
 bool GPUBuffer::NormalizeRange(URGE_EXCEPT,
                                uint64_t offset,
@@ -542,6 +545,7 @@ void GPUBuffer::Destroy() {
   if (!destroyed_ && buffer_)
     buffer_.Destroy();
   destroyed_ = true;
+  memory_usage_.Set(0);
   mapped_ = false;
   mapped_mode_ = 0;
   mapped_offset_ = mapped_size_ = 0;

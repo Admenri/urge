@@ -75,6 +75,9 @@ class WebSocketImpl {
                          int32_t max_events,
                          size_t& event_bytes,
                          int32_t& dropped) {
+    // The payload stays alive if Ruby retains an event after popping it.
+    if (!event->data_.empty())
+      event->data_memory_.Set(event->data_.capacity());
     event_bytes += PayloadBytes(*event);
     incoming.push_back(std::move(event));
     LimitEvents(ready, incoming, max_events, event_bytes, dropped);
@@ -143,6 +146,11 @@ class FetchImpl {
   static constexpr size_t kMaxResponseBytes = 64 * 1024 * 1024;
   static constexpr const char* kResponseBudgetError =
       "the fetch response exceeded the size limit";
+
+  static void PublishBody(Fetch& self, std::string body) {
+    self.body_ = std::move(body);
+    self.body_memory_.Set(self.body_.empty() ? 0 : self.body_.capacity());
+  }
 
   FetchImpl() = default;
 };

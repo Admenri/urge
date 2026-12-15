@@ -333,11 +333,12 @@ bool AudioClip::Open(AudioService* service,
 bool AudioClip::LoadFile(AudioService* service, const std::string& filename) {
   // File reads and standalone decoder preparation stay on the caller.
   bytes_ = ReadWholeFile(filename);
+  memory_usage_.Set(bytes_.capacity());
   if (bytes_.empty())
     return false;
 
   if (audioformat::IsMIDI(bytes_) && !service->SetupMIDI()) {
-    bytes_.clear();
+    ReleaseDecoder();
     return false;
   }
   return true;
@@ -352,9 +353,10 @@ bool AudioClip::OpenMemory(AudioService* service,
     return false;
 
   bytes_ = std::move(bytes);
+  memory_usage_.Set(bytes_.capacity());
 
   if (audioformat::IsMIDI(bytes_) && !service->SetupMIDI()) {
-    bytes_.clear();
+    ReleaseDecoder();
     return false;
   }
   if (!InitializeDecoder(service, "the video audio track"))
@@ -431,7 +433,8 @@ void AudioClip::ReleaseDecoder() {
   decoder_ = {};
   decoder_ready_ = false;
   // Memory decoders may retain pointers into bytes_ until uninitialization.
-  bytes_.clear();
+  std::vector<uint8_t>().swap(bytes_);
+  memory_usage_.Set(0);
   initial_frame_ = 0;
   length_frames_.store(0, std::memory_order_relaxed);
 }

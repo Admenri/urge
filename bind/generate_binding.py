@@ -1176,7 +1176,8 @@ def emit_method(entry: dict, group: list[dict], is_static: bool) -> list[str]:
                        head.get("has_exception", False),
                        deferred_receiver=deferred_receiver,
                        receiver_validation_after_arity=receiver_validation_after_arity,
-                       sync_native_memory=name == "Table" and head["cpp_name"] == "Resize")
+                       sync_native_memory=(name, head["cpp_name"]) in {
+                           ("Table", "Resize"), ("GPUBuffer", "Destroy")})
     )
     lines.append("}")
     return lines

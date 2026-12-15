@@ -26,10 +26,10 @@
 #include <optional>
 #include <string>
 #include <vector>
-
 #include <webgpu/webgpu_cpp.h>
 
 #include "core/common/definition.h"
+#include "core/common/native_memory_usage.h"
 #include "core/common/object.h"
 #include "core/common/refptr.h"
 #include "core/render/device.h"
@@ -765,11 +765,11 @@ class GPUBuffer : public GPUObject {
   bool CheckMappedRange(URGE_EXCEPT, uint64_t offset, uint64_t size) const;
 
   wgpu::Buffer buffer_;
+  NativeMemoryUsage memory_usage_;
   bool mapped_ = false;
   bool destroyed_ = false;
   uint32_t mapped_mode_ = 0;
-  uint64_t mapped_offset_ = 0;
-  uint64_t mapped_size_ = 0;
+  uint64_t mapped_offset_ = 0, mapped_size_ = 0;
   const char* mapped_data_ = nullptr;
 };
 

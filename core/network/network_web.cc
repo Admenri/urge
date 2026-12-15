@@ -365,7 +365,7 @@ class WebFetchImpl final : public FetchImpl {
     if (!done_)
       return;
 
-    self.body_ = std::move(body_result_);
+    PublishBody(self, std::move(body_result_));
     self.status_ = status_;
     self.status_text_ = std::move(status_text_);
     self.error_ = std::move(error_);
