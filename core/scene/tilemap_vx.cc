@@ -461,12 +461,17 @@ ATTR_DEF(TilemapVX, int32_t, OY) {
 void TilemapVX::DisposeObject() {
   Node::DisposeObject();
 
+  // RGSS keeps bitmaps readable after dispose, until the Tilemap is collected.
+  map_data_.reset();
+  flash_data_.reset();
+  flags_.reset();
+
   above_.reset();
   shadow_texture_.reset();
-  map_layer_.primitive.Reset();
-  above_layer_.primitive.Reset();
-  map_layer_.draws.clear();
-  above_layer_.draws.clear();
+  // Drop both the last frame's texture references and the CPU vertex storage.
+  std::vector<TileQuad>().swap(scratch_quads_);
+  map_layer_ = TileLayer{PrimitiveEmitter(0), {}};
+  above_layer_ = TileLayer{PrimitiveEmitter(0), {}};
 }
 
 bool TilemapVX::Prepare(DrawParam param) {

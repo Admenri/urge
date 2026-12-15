@@ -225,15 +225,16 @@ ATTR_DEF(TilemapXP, int32_t, OY) {
 void TilemapXP::DisposeObject() {
   Node::DisposeObject();
 
-  aboves_.clear();
-  tileset_.reset();
   // RGSS keeps autotiles readable after dispose, until the Tilemap is collected.
+  tileset_.reset();
+  map_data_.reset();
+  flash_data_.reset();
+  priorities_.reset();
 
-  ground_layer_.primitive.Reset();
-  ground_layer_.draws.clear();
-  for (auto& layer : above_layers_)
-    layer.primitive.Reset();
-  above_layers_.clear();
+  // Reset() retains the emitter's CPU vertex storage for reuse.
+  std::vector<RefPtr<TilemapXPAbove>>().swap(aboves_);
+  ground_layer_ = TileLayer{PrimitiveEmitter(0), {}};
+  std::vector<TileLayer>().swap(above_layers_);
 }
 
 bool TilemapXP::Prepare(DrawParam param) {
