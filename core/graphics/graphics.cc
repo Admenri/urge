@@ -983,6 +983,7 @@ void Graphics::PresentInternal(URGE_EXCEPT) {
   auto command = encoder.Finish(nullptr);
   CountSubmit(false);
   GPUDevice::Get().queue().Submit(1, &command);
+  BitmapQueue::Get().ResetUploadBudget();
 
   // Measure the cadence of presented frames, not logical updates. The web
   // presents implicitly after submission; native surfaces report success.

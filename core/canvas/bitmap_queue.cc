@@ -44,6 +44,7 @@ constexpr std::size_t kMaxPendingDraws = 1024;
 constexpr std::size_t kMaxPendingVertices = 64 * 1024;
 constexpr std::size_t kMaxPendingBitmaps = 32;
 constexpr std::uint64_t kMaxPendingBitmapBytes = 32 * 1024 * 1024;
+constexpr std::uint64_t kMaxPendingUploadBytes = 16 * 1024 * 1024;
 
 }
 
@@ -86,6 +87,35 @@ void BitmapQueue::Push(BitmapDraw draw) {
         wgpu::CallbackMode::WaitAnyOnly,
         [](wgpu::QueueWorkDoneStatus, wgpu::StringView) {}));
   }
+}
+
+void BitmapQueue::WriteTexture(const wgpu::Texture& texture,
+                               const glm::ivec2& size,
+                               const void* pixels,
+                               std::uint32_t bytes_per_row) {
+  wgpu::TexelCopyTextureInfo destination;
+  destination.texture = texture;
+  wgpu::TexelCopyBufferLayout layout;
+  layout.bytesPerRow = bytes_per_row;
+  layout.rowsPerImage = size.y;
+  wgpu::Extent3D extent;
+  extent.width = size.x;
+  extent.height = size.y;
+
+  // Direct writes bypass the draw batch. During a long load, staging buffers
+  // can outlive even immediately disposed bitmaps. Submit before the next
+  // upload so a single large image or video frame needs no extra submit.
+  const auto bytes = static_cast<std::size_t>(bytes_per_row) * size.y;
+  if (auto* queue = TryGet()) {
+    if (queue->pending_upload_bytes_ &&
+        queue->pending_upload_bytes_ + bytes > kMaxPendingUploadBytes) {
+      CountSubmit(false);
+      g_queue.Submit(0, nullptr);
+      queue->ResetUploadBudget();
+    }
+    queue->pending_upload_bytes_ += bytes;
+  }
+  g_queue.WriteTexture(&destination, pixels, bytes, &layout, &extent);
 }
 
 void BitmapQueue::OpenPass(const RefPtr<Bitmap>& target) {
@@ -193,6 +223,7 @@ void BitmapQueue::Flush() {
 
   CountSubmit(true);
   g_queue.Submit(1, &command);
+  ResetUploadBudget();
   const std::uint64_t submitted = SDL_GetPerformanceCounter();
 
   RenderFrameCounters& counters = GetRenderStats().current;
@@ -272,6 +303,7 @@ void BitmapQueue::SubmitFilter(wgpu::CommandEncoder encoder, Bitmap& target) {
   auto command = encoder.Finish(nullptr);
   CountSubmit(false);
   g_queue.Submit(1, &command);
+  ResetUploadBudget();
   target.TouchContent();
 }
 

@@ -632,20 +632,7 @@ void Bitmap::UpdateWithImage(URGE_EXCEPT, RefPtr<Image> image) {
                        data->pitch, data->format, pixels.data(), data->pitch,
                        false);
 
-  wgpu::TexelCopyTextureInfo destination;
-  destination.texture = texture_;
-
-  wgpu::TexelCopyBufferLayout buffer_layout;
-  buffer_layout.bytesPerRow = data->pitch;
-  buffer_layout.rowsPerImage = data->h;
-
-  wgpu::Extent3D target_size;
-  target_size.width = data->w;
-  target_size.height = data->h;
-
-  g_queue.WriteTexture(&destination, pixels.data(), data->pitch * data->h,
-                       &buffer_layout, &target_size);
-
+  BitmapQueue::WriteTexture(texture_, size_, pixels.data(), data->pitch);
   TouchContent();
 }
 
@@ -662,21 +649,7 @@ void Bitmap::UpdateWithPixels(URGE_EXCEPT,
   }
   AcquireHandle();
 
-  wgpu::TexelCopyTextureInfo destination;
-  destination.texture = texture_;
-
-  wgpu::TexelCopyBufferLayout buffer_layout;
-  buffer_layout.bytesPerRow = bytes_per_row;
-  buffer_layout.rowsPerImage = static_cast<uint32_t>(size_.y);
-
-  wgpu::Extent3D target_size;
-  target_size.width = static_cast<uint32_t>(size_.x);
-  target_size.height = static_cast<uint32_t>(size_.y);
-
-  g_queue.WriteTexture(&destination, pixels,
-                       static_cast<size_t>(bytes_per_row) * size_.y,
-                       &buffer_layout, &target_size);
-
+  BitmapQueue::WriteTexture(texture_, size_, pixels, bytes_per_row);
   TouchContent();
 }
 
@@ -867,20 +840,7 @@ bool Bitmap::CreateResources(URGE_EXCEPT, const glm::ivec2& size) {
 void Bitmap::UploadSurface(SDL_Surface* data) {
   SDL_PremultiplySurfaceAlpha(data, false);
 
-  wgpu::TexelCopyTextureInfo destination;
-  destination.texture = texture_;
-
-  wgpu::TexelCopyBufferLayout buffer_layout;
-  buffer_layout.bytesPerRow = data->pitch;
-  buffer_layout.rowsPerImage = data->h;
-
-  wgpu::Extent3D target_size;
-  target_size.width = data->w;
-  target_size.height = data->h;
-
-  g_queue.WriteTexture(&destination, data->pixels, data->pitch * data->h,
-                       &buffer_layout, &target_size);
-
+  BitmapQueue::WriteTexture(texture_, size_, data->pixels, data->pitch);
   TouchContent();
   SDL_DestroySurface(data);
 }

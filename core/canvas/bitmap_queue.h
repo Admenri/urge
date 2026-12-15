@@ -73,6 +73,12 @@ class BitmapQueue : public Singleton<BitmapQueue> {
 
   void Flush();
 
+  static void WriteTexture(const wgpu::Texture& texture,
+                           const glm::ivec2& size,
+                           const void* pixels,
+                           std::uint32_t bytes_per_row);
+  void ResetUploadBudget() { pending_upload_bytes_ = 0; }
+
   // Whole-bitmap filters.  They flush the pending batch, render through a
   // reusable ping-pong texture and leave the result in the bitmap.
   void ApplyHue(Bitmap& target, float hue);
@@ -102,6 +108,7 @@ class BitmapQueue : public Singleton<BitmapQueue> {
   std::unordered_set<const Bitmap*> pending_bitmaps_;
   std::size_t pending_vertices_ = 0;
   std::uint64_t pending_bitmap_bytes_ = 0;
+  std::uint64_t pending_upload_bytes_ = 0;
 
   wgpu::CommandEncoder encoder_;
   wgpu::RenderPassEncoder pass_;
