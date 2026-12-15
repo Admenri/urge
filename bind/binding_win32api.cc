@@ -158,23 +158,41 @@ RB_FUNC(Win32API_call) {
     rb_raise(rb_eRuntimeError,
              "wrong number of parameters: expected %d, got %d", expected, argc);
 
-  std::vector<uint64_t> slots(static_cast<std::size_t>(argc));
-  std::vector<void*> arguments(static_cast<std::size_t>(argc));
+  // Conversion can raise via Ruby longjmp. Use stack or GC-backed scratch
+  // space so no C++ allocation needs a destructor on that path.
+  VALUE slot_storage = 0, argument_storage = 0;
+  auto* slots = argc ? RB_ALLOCV_N(uint64_t, slot_storage, argc) : nullptr;
+  auto** arguments = argc ? RB_ALLOCV_N(void*, argument_storage, argc) : nullptr;
+  VALUE converted = Qnil;
 
   for (int i = 0; i < argc; ++i) {
     VALUE value = argv[i];
+    if (object->signature.arguments[i] != TypeKind::kPointer ||
+        RB_INTEGER_TYPE_P(value)) {
+      slots[i] = static_cast<uint64_t>(NUM2LL(value));
+    } else if (NIL_P(value)) {
+      slots[i] = 0;
+    } else {
+      StringValue(value);
+      if (value != argv[i]) {
+        if (NIL_P(converted))
+          converted = rb_ary_new_from_values(argc, argv);
+        rb_ary_store(converted, i, value);
+      }
+    }
+    if (RTYPEDDATA_DATA(self) != object)
+      rb_raise(rb_eRuntimeError, "Win32API reinitialized during conversion");
+  }
+
+  // A later to_str or to_int may resize an earlier string. Borrow its data
+  // only after all conversions, and keep coercion results alive through ffi.
+  for (int i = 0; i < argc; ++i) {
     if (object->signature.arguments[i] == TypeKind::kPointer) {
-      if (NIL_P(value)) {
-        slots[i] = 0;
-      } else if (FIXNUM_P(value) || RB_TYPE_P(value, T_BIGNUM)) {
-        slots[i] = static_cast<uint64_t>(NUM2LL(value));
-      } else {
-        StringValue(value);
+      VALUE value = NIL_P(converted) ? argv[i] : rb_ary_entry(converted, i);
+      if (RB_TYPE_P(value, T_STRING)) {
         rb_str_modify(value);
         slots[i] = reinterpret_cast<uint64_t>(RSTRING_PTR(value));
       }
-    } else {
-      slots[i] = static_cast<uint64_t>(NUM2LL(value));
     }
     arguments[i] = &slots[i];
   }
@@ -186,26 +204,28 @@ RB_FUNC(Win32API_call) {
 #endif
   void* pointer_result = nullptr;
   void* result_address = nullptr;
-  if (object->signature.result == TypeKind::kPointer)
+  const auto result_kind = object->signature.result;
+  if (result_kind == TypeKind::kPointer)
     result_address = &pointer_result;
-  else if (object->signature.result != TypeKind::kVoid)
+  else if (result_kind != TypeKind::kVoid)
     result_address = &number_result;
 
-  ffi_call(&object->cif, FFI_FN(object->proc), result_address,
-           arguments.empty() ? nullptr : arguments.data());
+  ffi_call(&object->cif, FFI_FN(object->proc), result_address, arguments);
 
-  switch (object->signature.result) {
-    case TypeKind::kPointer:
-      if (!pointer_result)
-        return rb_str_new("", 0);
-      return rb_str_new_cstr(static_cast<const char*>(pointer_result));
-    case TypeKind::kNumber:
-    case TypeKind::kInteger:
-      return INT2NUM(static_cast<int32_t>(number_result));
-    case TypeKind::kVoid:
-    default:
-      return INT2NUM(0);
+  // A pointer result may refer to one of the converted string arguments.
+  VALUE result = INT2FIX(0);
+  if (result_kind == TypeKind::kPointer) {
+    result = pointer_result
+                 ? rb_str_new_cstr(static_cast<const char*>(pointer_result))
+                 : rb_str_new("", 0);
+  } else if (result_kind == TypeKind::kNumber ||
+             result_kind == TypeKind::kInteger) {
+    result = INT2NUM(static_cast<int32_t>(number_result));
   }
+  RB_GC_GUARD(converted);
+  RB_ALLOCV_END(argument_storage);
+  RB_ALLOCV_END(slot_storage);
+  return result;
 }
 
 }
