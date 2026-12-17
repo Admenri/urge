@@ -90,6 +90,7 @@
 
 #include "core/system/archive.h"
 #include "core/audio/audio.h"
+#include "core/system/clipboard.h"
 #include "core/system/config.h"
 #include "core/render/device.h"
 #include "core/system/filesystem.h"
@@ -264,6 +265,7 @@ void Shutdown(AppState& state) {
   urge::Network::Reset(nullptr);
   urge::TextInput::Reset(nullptr);
   urge::URGE::Reset(nullptr);
+  urge::Clipboard::Reset(nullptr);
   urge::Graphics::Reset(nullptr);
   urge::FontContext::Reset(nullptr);
   urge::Touch::Reset(nullptr);
@@ -572,6 +574,7 @@ bool Initialize(AppState& state,
   /* The platform facade reads the window Graphics just created, so it comes up
      right after it and goes away first: every call it answers -- title, icon,
      geometry, the clipboard -- is a query against that window. */
+  urge::Clipboard::Reset(new urge::Clipboard());
   auto platform = new urge::URGE();
   urge::URGE::Reset(platform);
 

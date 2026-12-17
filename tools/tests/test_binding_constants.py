@@ -342,13 +342,13 @@ class ProjectConstantTests(unittest.TestCase):
 
             generate()
             for name, entry in self.by_name.items():
-                source = out / ("binding_" + GLUE["snake"](name) + ".cc")
+                source = out / ("binding_" + GLUE["snake"](entry["cpp_name"]) + ".cc")
                 text = source.read_text(encoding="utf-8")
                 actual = re.findall(r'rb_const_set\(\w+, rb_intern\("([^"]+)"\)', text)
                 self.assertEqual(sorted(actual), sorted(c["name"] for c in entry["constants"]), name)
                 self.assertEqual(len(actual), len(set(actual)), name)
                 for constant in entry["constants"]:
-                    self.assertIn(f'WrapConstant(urge::{name}::{constant["cpp_name"]})', text)
+                    self.assertIn(f'WrapConstant(urge::{entry["cpp_name"]}::{constant["cpp_name"]})', text)
 
             source = out / "binding_network_event.cc"
             text = source.read_text(encoding="utf-8")

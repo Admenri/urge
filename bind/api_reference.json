@@ -3,7 +3,7 @@
     "title": "URGE Binding IR",
     "generator": "bind/gen_api_json.py",
     "rules": "bind/Bindgen.md",
-    "generated_at": "2026-12-17T08:39:56Z",
+    "generated_at": "2026-12-17T09:22:25Z",
     "source_headers": [
       "core/audio/audio.h",
       "core/audio/audio_service.h",
@@ -91,6 +91,7 @@
       "core/scene3d/skeleton3d.h",
       "core/scene3d/world3d.h",
       "core/system/archive.h",
+      "core/system/clipboard.h",
       "core/system/config.h",
       "core/system/filesystem.h",
       "core/system/ini_encoding.h",
@@ -556,6 +557,103 @@
           "setter": true,
           "attr_value_type": "int32_t",
           "export": "core/audio/audio.h:38-90"
+        }
+      ]
+    },
+    {
+      "constants": [],
+      "unsupported": [],
+      "export": "core/system/clipboard.h:36-49",
+      "cpp_name": "Clipboard",
+      "cpp_parent": "Singleton",
+      "header": "core/system/clipboard.h",
+      "kind": "module",
+      "name": "URGE::Clipboard",
+      "singleton": true,
+      "functions": [
+        {
+          "ruby_name": "set_text",
+          "cpp_name": "SetText",
+          "return": {
+            "cpp_type": "bool",
+            "ruby_type": "Boolean"
+          },
+          "params": [
+            {
+              "name": "text",
+              "type": "std::string",
+              "default": null
+            }
+          ],
+          "has_exception": false,
+          "header_annotation": false,
+          "export": "core/system/clipboard.h:36-49"
+        },
+        {
+          "ruby_name": "has_text?",
+          "cpp_name": "HasText",
+          "return": {
+            "cpp_type": "bool",
+            "ruby_type": "Boolean"
+          },
+          "params": [],
+          "has_exception": false,
+          "header_annotation": true,
+          "export": "core/system/clipboard.h:36-49"
+        },
+        {
+          "ruby_name": "get_text",
+          "cpp_name": "GetText",
+          "return": {
+            "cpp_type": "std::optional<std::string>",
+            "ruby_type": "String | nil"
+          },
+          "params": [],
+          "has_exception": false,
+          "header_annotation": false,
+          "export": "core/system/clipboard.h:36-49"
+        },
+        {
+          "ruby_name": "set_image",
+          "cpp_name": "SetImage",
+          "return": {
+            "cpp_type": "bool",
+            "ruby_type": "Boolean"
+          },
+          "params": [
+            {
+              "name": "image",
+              "type": "RefPtr<Image>",
+              "default": null
+            }
+          ],
+          "has_exception": true,
+          "header_annotation": false,
+          "export": "core/system/clipboard.h:36-49"
+        },
+        {
+          "ruby_name": "has_image?",
+          "cpp_name": "HasImage",
+          "return": {
+            "cpp_type": "bool",
+            "ruby_type": "Boolean"
+          },
+          "params": [],
+          "has_exception": false,
+          "header_annotation": true,
+          "export": "core/system/clipboard.h:36-49"
+        },
+        {
+          "ruby_name": "get_image",
+          "cpp_name": "GetImage",
+          "return": {
+            "cpp_type": "MaybePtr<Image>",
+            "ruby_type": "Image"
+          },
+          "params": [],
+          "has_exception": false,
+          "header_annotation": false,
+          "export": "core/system/clipboard.h:36-49"
         }
       ]
     },

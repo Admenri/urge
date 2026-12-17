@@ -134,9 +134,8 @@ endif()
 # animation frame -- the tick already is one -- so the module never suspends
 # itself to go looking for the next one.
 #
-# Asyncify is still linked, for two things that genuinely have to suspend: the
-# asset bridge, which blocks the engine on a download, and the interpreter's
-# conservative collector, which finds the objects a C frame holds through
+# Asyncify handles the browser clipboard, deferred asset downloads, and the
+# interpreter's conservative collector. It finds objects held by C frames via
 # `emscripten_scan_stack` / `emscripten_scan_registers` -- both of them
 # Asyncify operations.  `ASYNCIFY_STACK_SIZE` is the buffer the unwound frames
 # are saved into, and the Ruby VM's own frames are wide, so the 4 KiB default is
@@ -173,8 +172,7 @@ if(EMSCRIPTEN)
     "-sASYNCIFY_STACK_SIZE=4194304"
     # The asset bridge blocks the engine on a download; Asyncify has to know the
     # import can sleep, or the wait would be a busy loop that never yields.
-    # Nothing else here sleeps any more: the frame no longer goes looking for an
-    # animation frame, because the host's tick already is one.
+    # Clipboard promises use EM_ASYNC_JS, which marks its own imports.
     "-sASYNCIFY_IMPORTS=emjs_load_file_async"
     "-sSTACK_SIZE=16777216"
     "-sALLOW_MEMORY_GROWTH=1"

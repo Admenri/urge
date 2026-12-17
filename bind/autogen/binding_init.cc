@@ -94,6 +94,7 @@
 #include "binding_orthographic_camera.h"
 #include "binding_perspective_camera.h"
 #include "binding_audio.h"
+#include "binding_clipboard.h"
 #include "binding_config.h"
 #include "binding_gpu.h"
 #include "binding_graphics.h"
@@ -224,6 +225,7 @@ void InitBindings() {
   InitOrthographicCameraBinding();
   InitPerspectiveCameraBinding();
   InitAudioBinding();
+  InitClipboardBinding();
   InitConfigBinding();
   InitGPUBinding();
   InitGraphicsBinding();

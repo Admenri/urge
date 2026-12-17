@@ -214,7 +214,9 @@ cmake --build build --config Debug --target urge-binding
   C++ 类型（`ZValue`、`glm::vec*`、`SDL_Surface*`、`DrawParam`）的标记声明不导出，
   只记入 `unsupported`。
 - `Singleton<T>` 派生的类（`Graphics`、`Input`，脚本常量 `MODULE_CLASSES`）进入
-  `modules`，其余进入 `classes`。
+  `modules`，其余进入 `classes`。模块可通过类声明前的
+  `URGE_BINDING(Name : "URGE::Clipboard")` 指定 Ruby 常量路径。
+  IR 的 `name` 记录完整路径，绑定文件名和 C++ 符号仍使用 `cpp_name`。
 - 每个 C++ 基类都必须有独立的 Ruby 类与 `Init*Binding()`。派生类只注册自己声明的
   成员，**禁止**把父类方法复制注册到派生类；父类 VALUE 必须用
   `rb_const_get(rb_cObject, rb_intern("Parent"))` 取得，不能传 `rb_cObject`。
@@ -337,6 +339,8 @@ return SetupSelfData(self, object.get());
 实例方法、静态方法、模块函数及各重载/默认参数分支均按自己的注解生成；未标记的文本
 返回值保持 UTF-8。带 `URGE_EXCEPT` 的 `std::string` 方法若记录异常，生成器先释放
 返回值的 heap box，再调用 `RaiseException`，避免 Ruby longjmp 泄漏错误结果。
+方法返回 `std::optional<std::string>` 时，生成器把 `std::nullopt` 映射为 Ruby `nil`，
+有值时仍按 UTF-8 字符串转换。`URGE::Clipboard.get_text` 在引擎侧将空文本视为无值。
 返回 C 字符串用
 `rb_enc_str_new(ptr, std::strlen(ptr), rb_utf8_encoding())`。4.0 虽然提供了
 `rb_utf8_str_new_cstr` / `rb_enc_str_new_cstr`，但生成器不用它们：前者假定 NUL 结尾，

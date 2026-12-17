@@ -23,9 +23,9 @@
 #include "core/system/urge.h"
 
 #include <string>
+#include <utility>
 #include <vector>
 
-#include "SDL3/SDL_clipboard.h"
 #include "SDL3/SDL_messagebox.h"
 #include "SDL3/SDL_misc.h"
 #include "SDL3/SDL_platform.h"
@@ -36,6 +36,7 @@
 #include "core/canvas/image.h"
 #include "core/common/utility.h"
 #include "core/graphics/graphics.h"
+#include "core/system/clipboard.h"
 #include "core/system/screen_orientation.h"
 #include "core/system/urge_bundle.h"
 #include "monocypher.h"
@@ -189,15 +190,10 @@ int32_t URGE::ShowMessageBox(std::string title,
 
 ATTR_DEF(URGE, std::string, Clipboard) {
   if (value) {
-    SDL_SetClipboardText(value->c_str());
+    Clipboard::Get().SetText(std::move(*value));
     return std::nullopt;
   }
-
-  char* text = SDL_GetClipboardText();
-  std::string result = text ? std::string(text) : std::string();
-  if (text)
-    SDL_free(text);
-  return result;
+  return Clipboard::Get().GetText().value_or("");
 }
 
 }

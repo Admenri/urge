@@ -701,7 +701,7 @@ def return_slot(cpp_type: str) -> list[str]:
         return ["%s result = 0;" % INT_RETURNS_SLOT[cpp_type]]
     if cpp_type in ("float", "double"):
         return ["double result = 0.0;"]
-    if cpp_type == "std::string":
+    if cpp_type in ("std::string", "std::optional<std::string>"):
         return ["std::string* result = nullptr;"]
     if cpp_type in ("const char*", "char*"):
         return ["const char* result = nullptr;"]
@@ -736,6 +736,11 @@ def emit_store(cpp_type: str, call: str, indent: str) -> list[str]:
         return emit_call(call, indent)
     if cpp_type == "std::string":
         return emit_call("result = new std::string(%s)" % call, indent)
+    if cpp_type == "std::optional<std::string>":
+        return [
+            indent + "if (auto value = %s)" % call,
+            indent + "  result = new std::string(std::move(*value));",
+        ]
     element = vector_codec(cpp_type)
     if element is not None:
         return emit_call("result = new std::vector<%s>(%s)" % (element, call), indent)
@@ -764,6 +769,8 @@ def emit_convert(cpp_type: str, indent: str, binary: bool = False) -> list[str]:
         return [indent + "return %s(result);" % INT_RETURNS[cpp_type]]
     if cpp_type in ("float", "double"):
         return [indent + "return rb_float_new(result);"]
+    if cpp_type == "std::optional<std::string>":
+        return [indent + "return result ? WrapOwnedString(result, false) : Qnil;"]
     if cpp_type == "std::string":
         flag = "true" if binary else "false"
         return [indent + f"return WrapOwnedString(result, {flag});"]
@@ -905,7 +912,7 @@ def emit_framework(
         if sync_native_memory:
             lines.append(nested + "SyncNativeMemoryUsage();")
         if has_exception:
-            if return_type == "std::string" or vector_codec(return_type):
+            if return_type in ("std::string", "std::optional<std::string>") or vector_codec(return_type):
                 lines.extend([
                     nested + "if (exception_state.HadException())",
                     nested + "  delete result;",
@@ -1568,7 +1575,11 @@ def emit_module(entry: dict) -> list[str]:
     lines.append("void Init%sBindingAppend(VALUE mod);" % name)
     lines.append("")
     lines.append("void Init%sBinding() {" % name)
-    lines.append('  auto mod = rb_define_module("%s");' % name)
+    # rb_define_module reopens an existing parent, so registration order is free.
+    root, *children = entry["name"].split("::")
+    lines.append('  auto mod = rb_define_module("%s");' % root)
+    for child in children:
+        lines.append('  mod = rb_define_module_under(mod, "%s");' % child)
     lines.append("")
     for group in group_overloads(plain):
         lines.append(

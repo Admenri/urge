@@ -62,6 +62,7 @@ MODULE_CLASSES = {
     "Config",
     "URGE",
     "TextInput",
+    "Clipboard",
 }
 
 # Fixed presentation order (also the registration order of binding_init.cc:
@@ -241,6 +242,7 @@ def vector_element(cpp_type: str) -> Optional[str]:
 # Documentation level Ruby types (the IR is also the API reference source).
 RUBY_TYPE_MAP = {
     "void": "nil",
+    "std::optional<std::string>": "String | nil",
     "int8_t": "Integer",
     "int16_t": "Integer",
     "int32_t": "Integer",
@@ -837,7 +839,8 @@ def parse_class(
             continue
 
         bad = [p["type"] for p in params if not is_bindable_type(p["type"])]
-        if bad or not (is_bindable_type(return_type) or return_type == "void"):
+        if bad or not (is_bindable_type(return_type) or
+                       return_type in ("void", "std::optional<std::string>")):
             result["unsupported"].append(
                 {
                     "kind": "method",
@@ -966,8 +969,8 @@ def extract_classes(text: str) -> list[dict[str, Any]]:
     return classes
 
 
-def class_is_exported(text: str, class_start: int) -> bool:
-    """Whether a `URGE_BINDING()` annotation precedes the class declaration.
+def class_annotation(text: str, class_start: int) -> Optional[dict]:
+    """Read the `URGE_BINDING(...)` annotation preceding a class declaration.
 
     The annotation sits on the line just above the class (only comments may
     separate the two), so the check strips the comments between and looks for
@@ -987,10 +990,8 @@ def class_is_exported(text: str, class_start: int) -> bool:
             prefix = prefix[: newline + 1]
             continue
         break
-    return (
-        re.search(r"URGE_BINDING\s*\((?:[^()]|\([^()]*\))*\)\s*$", prefix)
-        is not None
-    )
+    marker = re.search(r"URGE_BINDING\s*\((?:[^()]|\([^()]*\))*\)\s*$", prefix)
+    return take_annotation(marker.group())[0] if marker else None
 
 
 # ---------------------------------------------------------------------------
@@ -1044,7 +1045,8 @@ def build_document() -> dict[str, Any]:
             name = cls["name"]
             if name in classes or name in modules:
                 continue
-            if not class_is_exported(text, cls["start"]):
+            annotation = class_annotation(text, cls["start"])
+            if annotation is None:
                 continue
             desc = parse_class(
                 name, cls["inner"], cls["inner_start"], cls["start"], source, text
@@ -1055,7 +1057,9 @@ def build_document() -> dict[str, Any]:
 
             if name in MODULE_CLASSES:
                 desc["kind"] = "module"
-                desc["name"] = name
+                desc["name"] = annotation["name"] or name
+                if not re.fullmatch(r"[A-Z]\w*(?:::[A-Z]\w*)*", desc["name"]):
+                    raise ValueError("invalid Ruby module name: %r" % desc["name"])
                 desc["singleton"] = True
                 desc["functions"] = desc.pop("instance_methods")
                 module_attributes = desc.pop("attributes")
