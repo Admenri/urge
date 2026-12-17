@@ -28,6 +28,7 @@
 #include "SDL3/SDL_clipboard.h"
 #include "SDL3/SDL_init.h"
 #include "core/canvas/image.h"
+#include "core/common/android_stack.h"
 
 #if defined(OS_EMSCRIPTEN)
 #include <emscripten.h>
@@ -117,7 +118,7 @@ bool Clipboard::SetText(std::string text) {
 #if defined(OS_EMSCRIPTEN)
   return WebWriteClipboard(text.c_str(), text.size(), false);
 #else
-  return SDL_SetClipboardText(text.c_str());
+  return OnAndroidThreadStack([&] { return SDL_SetClipboardText(text.c_str()); });
 #endif
 }
 
@@ -127,7 +128,7 @@ bool Clipboard::HasText() {
 #if defined(OS_EMSCRIPTEN)
   return WebReadClipboard(false, nullptr) != 0;
 #else
-  return SDL_HasClipboardText();
+  return OnAndroidThreadStack(SDL_HasClipboardText);
 #endif
 }
 
@@ -137,7 +138,7 @@ std::optional<std::string> Clipboard::GetText() {
 #if defined(OS_EMSCRIPTEN)
   auto text = ReadClipboard(false);
 #else
-  char* data = SDL_GetClipboardText();
+  char* data = OnAndroidThreadStack(SDL_GetClipboardText);
   std::string text = data ? data : "";
   SDL_free(data);
 #endif
