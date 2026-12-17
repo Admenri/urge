@@ -22,8 +22,16 @@
 
 #include "bind/win32api_common.h"
 
+#include <cstring>
+
 namespace binding::win32api {
 namespace {
+// RGSS scripts often separate type codes with spaces, e.g. "p n i i".
+// Match ASCII whitespace independently of the host locale.
+const char* SkipWhitespace(const char* code) {
+  return code + std::strspn(code, " \t\r\n\f\v");
+}
+
 TypeKind ClassifyType(char code) {
   switch (code) {
     case 'N':
@@ -36,9 +44,12 @@ TypeKind ClassifyType(char code) {
       return TypeKind::kInteger;
     case 'P':
     case 'p':
+    case 'S':
+    case 's':
       return TypeKind::kPointer;
     case 'V':
     case 'v':
+    case '0':
       return TypeKind::kVoid;
     default:
       return TypeKind::kInvalid;
@@ -54,7 +65,7 @@ void Signature::ParseImports(VALUE imports, SignaturePolicy policy) {
       if (policy == SignaturePolicy::kShim)
         rb_raise(rb_eArgError,
                  "Win32API shim: invalid argument type "
-                 "(expected N, L, I, P or V)");
+                 "(expected N, L, I, P, S, V or 0)");
       return;
     }
     if (kind == TypeKind::kVoid)
@@ -69,16 +80,17 @@ void Signature::ParseImports(VALUE imports, SignaturePolicy policy) {
   if (RB_TYPE_P(imports, T_ARRAY)) {
     for (long i = 0; i < RARRAY_LEN(imports); ++i) {
       VALUE item = rb_ary_entry(imports, i);
-      const char* code = StringValueCStr(item);
-      if (policy == SignaturePolicy::kShim && (!code[0] || code[1]))
+      const char* code = SkipWhitespace(StringValueCStr(item));
+      if (policy == SignaturePolicy::kShim &&
+          (!*code || *SkipWhitespace(code + 1)))
         rb_raise(rb_eArgError,
                  "Win32API shim: array types must be single characters");
       add(code[0]);
     }
   } else {
-    const char* codes = StringValueCStr(imports);
-    for (; *codes; ++codes)
-      add(*codes);
+    const char* code = SkipWhitespace(StringValueCStr(imports));
+    for (; *code; code = SkipWhitespace(code + 1))
+      add(*code);
   }
 }
 
@@ -86,10 +98,12 @@ void Signature::ParseResult(VALUE export_type, SignaturePolicy policy) {
   result = TypeKind::kVoid;
   if (NIL_P(export_type))
     return;
-  const char* code = StringValueCStr(export_type);
+  const char* code = SkipWhitespace(StringValueCStr(export_type));
+  if (!*code)
+    return;
   const TypeKind kind = ClassifyType(code[0]);
   if (policy == SignaturePolicy::kShim &&
-      (!code[0] || code[1] || kind == TypeKind::kInvalid))
+      (*SkipWhitespace(code + 1) || kind == TypeKind::kInvalid))
     rb_raise(rb_eArgError, "Win32API shim: invalid result type");
   if (kind != TypeKind::kInvalid)
     result = kind;

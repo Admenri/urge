@@ -22,7 +22,18 @@
 - Windows 沿用原生构造函数的解析规则，通过 `LoadLibraryA` / `GetProcAddress` 探测 DLL 和导出；先匹配原名，再尝试追加 `A` 后缀。DLL 无法加载或函数不存在时返回 `false`，不因此抛出异常。探测结束释放本次加载的模块引用，并恢复调用前的 Win32 错误码。加载 DLL 可能执行其初始化代码，探测不会调用目标函数。
 - 非 Windows 平台查询兼容层注册表；显式注册的 WASM 空操作返回 `true`，未注册的通用降级项返回 `false`。能力探测本身不打印警告，也不会注册新接口。返回 `true` 不保证给定参数、运行状态和平台权限下的调用一定成功。
 
-非 Windows 绑定的参数签名支持字符串或单字符数组，接受 `N/L/I/P/V` 及其小写形式，并验证参数数量。可选调用约定不参与语义分发。函数对象不支持 `dup`/`clone`。
+参数签名可用字符串或单字符数组。字符串中的 ASCII 空白会被忽略，数组项和返回类型也允许前后空白。例如 `"p n i i"`、`"pnii"` 和 `%w[p n i i]` 均声明四个参数。
+
+| 类型码 | 含义 |
+| --- | --- |
+| `N/n`、`L/l` | 数值 |
+| `I/i` | 整数 |
+| `P/p`、`S/s` | 指针或字符串缓冲区 |
+| `V/v`、`0` | 不占参数位置，作为返回类型时返回 0 |
+
+空字符串和 `nil` 在参数签名中表示无参数，在返回类型中表示无返回值。基础类型参见 [CRuby 1.8 Win32API](https://github.com/ruby/ruby/blob/v1_8_7_374/ext/Win32API/Win32API.c) 和 [CRuby 1.9.2 Win32API](https://github.com/ruby/ruby/blob/v1_9_2_0/ext/dl/win32/lib/Win32API.rb)。URGE 也接受小写 `s` 作为 `S` 的别名。
+
+非 Windows 绑定检查参数数量，忽略可选调用约定。函数对象不支持 `dup`/`clone`。可运行 `python3 -I tools/tests/win32api/run.py --engine build/macos-native/app/Game` 检查三版 RGSS 的签名兼容性。
 
 ### 未实现 API 的降级与日志
 
