@@ -31,7 +31,7 @@ namespace binding {
 
 // --- GENERATED BEGIN ---
 // -------------------------------------------------------------------------
-// Image  (core/canvas/image.h:36-114)
+// Image  (core/canvas/image.h:36-119)
 // -------------------------------------------------------------------------
 
 RB_DEF_TYPE_INHERIT(Image, Disposable);
@@ -96,6 +96,42 @@ RB_FUNC(Image_initialize_copy) {
   }
 
   return AttachOwnedObject(self, result, kImageDataType);
+}
+
+RB_FUNC(Image__dump) {
+  auto* self_obj = GetSelfData<urge::Image>(self);
+
+  urge::ExceptionState exception_state;
+  std::string* result = nullptr;
+
+  {
+    result = new std::string(urge::Image::MarshalDump(exception_state, urge::RefPtr<urge::Image>(self_obj)));
+  }
+  if (exception_state.HadException())
+    delete result;
+  RaiseException(exception_state);
+
+  return WrapOwnedString(result, true);
+}
+
+RB_FUNC(Image__load) {
+  VALUE data_val = Qnil;
+  CheckArgc(argc, 1);
+  ParseArgs(argc, argv, "o", &data_val);
+  data_val = rb_obj_as_string(data_val);
+
+  urge::ExceptionState exception_state;
+  urge::Image* result = nullptr;
+
+  {
+    urge::RefPtr<urge::Image> value = urge::Image::MarshalLoad(exception_state, CopyRubyString(data_val));
+    result = exception_state.HadException() ? nullptr : value.get();
+    if (result)
+      result->AddRef();
+  }
+  RaiseException(exception_state);
+
+  return LoadOwnedObject(self, result, kImageDataType);
 }
 
 RB_FUNC(Image_Width) {
@@ -448,7 +484,7 @@ RB_FUNC(Image_ToDump) {
     delete result;
   RaiseException(exception_state);
 
-  return WrapOwnedString(result, false);
+  return WrapOwnedString(result, true);
 }
 
 RB_FUNC(Image_SaveFile) {
@@ -513,6 +549,8 @@ void InitImageBinding() {
   DefineMethod(klass, "clear_rect", Image_ClearRect);
   DefineMethod(klass, "to_dump", Image_ToDump);
   DefineMethod(klass, "save_file", Image_SaveFile);
+  DefineMethod(klass, "_dump", Image__dump);
+  DefineClassMethod(klass, "_load", Image__load);
   DefineClassMethod(klass, "from_dump", Image_FromDump);
   InitImageBindingAppend(klass);
 }

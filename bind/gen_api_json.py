@@ -567,7 +567,7 @@ ATTR_RE = re.compile(
     re.S,
 )
 
-MARSHAL_DUMP_RE = re.compile(r"^MARSHAL_DUMP\s*\(\s*(?P<cls>\w+)\s*\)\s*;?$")
+MARSHAL_DUMP_RE = re.compile(r"^MARSHAL_DUMP(?P<exc>_EXC)?\s*\(\s*(?P<cls>\w+)\s*\)\s*;?$")
 MARSHAL_LOAD_RE = re.compile(r"^MARSHAL_LOAD\s*\(\s*(?P<cls>\w+)\s*\)\s*;?$")
 
 # `KLASS_EQUAL(ty)` is one C++ operator behind three Ruby names (`==`, `eql?`,
@@ -742,6 +742,10 @@ def parse_class(
         m = MARSHAL_DUMP_RE.match(stmt)
         if m:
             result["marshal"]["dump"] = True
+            if m.group("exc"):
+                result["marshal"]["dump_has_exception"] = True
+            if annotation["binary"]:
+                result["marshal"]["binary"] = True
             continue
         m = MARSHAL_LOAD_RE.match(stmt)
         if m:

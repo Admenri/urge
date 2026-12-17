@@ -38,6 +38,7 @@
 #include "ruby/ruby.h"
 #include "ruby/st.h"
 #include "ruby/util.h"
+#include "ruby/urge_marshal.h"
 #include "builtin.h"
 #include "shape.h"
 #include "ruby/internal/attr/nonstring.h"
@@ -125,6 +126,27 @@ typedef struct {
     VALUE (*dumper)(VALUE);
     VALUE (*loader)(VALUE, VALUE);
 } marshal_compat_t;
+
+/* URGE: dispatch Bitmap by its native allocator, including subclasses.
+ * Ruby's marshal_dump takes priority over _dump, and singleton methods can
+ * precede both the class and any modules prepended to it. */
+static rb_alloc_func_t bitmap_allocator;
+static rb_urge_marshal_func bitmap_dump, bitmap_load;
+
+void
+rb_urge_set_bitmap_marshal(VALUE klass, rb_urge_marshal_func dump,
+                           rb_urge_marshal_func load)
+{
+    bitmap_allocator = rb_get_alloc_func(klass);
+    bitmap_dump = dump;
+    bitmap_load = load;
+}
+
+static bool
+bitmap_class_p(VALUE klass)
+{
+    return bitmap_allocator && rb_get_alloc_func(klass) == bitmap_allocator;
+}
 
 static st_table *compat_allocator_tbl;
 static VALUE compat_allocator_tbl_wrapper;
@@ -897,6 +919,18 @@ w_object(VALUE obj, struct dump_arg *arg, int limit)
                      rb_builtin_type_name(BUILTIN_TYPE(obj)));
         }
 
+        if (RB_TYPE_P(obj, T_DATA) && bitmap_class_p(rb_obj_class(obj))) {
+            /* Serialize just the native payload. The wrapper may cache
+             * non-serializable Ruby objects such as the bitmap's Font. */
+            VALUE depth = INT2NUM(limit);
+            v = check_dump_arg(bitmap_dump(1, &depth, obj), arg, name_s_dump);
+            Check_Type(v, T_STRING);
+            w_class(TYPE_USERDEF, obj, arg, FALSE);
+            w_bytes(RSTRING_PTR(v), RSTRING_LEN(v), arg);
+            RB_GC_GUARD(v);
+            w_remember(obj, arg);
+            return;
+        }
         if (rb_obj_respond_to(obj, s_mdump, TRUE)) {
             w_remember(obj, arg);
 
@@ -1816,6 +1850,10 @@ obj_alloc_by_klass(VALUE klass, struct load_arg *arg, VALUE *oldclass)
     rb_alloc_func_t allocator;
 
     allocator = rb_get_alloc_func(klass);
+    /* Only TYPE_USERDEF can construct a valid native bitmap. */
+    if (bitmap_allocator && allocator == bitmap_allocator) {
+        rb_raise(rb_eArgError, "invalid bitmap marshal format");
+    }
     if (st_lookup(compat_allocator_tbl, (st_data_t)allocator, &data)) {
         marshal_compat_t *compat = (marshal_compat_t*)data;
         VALUE real_obj = rb_obj_alloc(klass);
@@ -2186,7 +2224,8 @@ r_object_for(struct load_arg *arg, bool partial, int *ivp, VALUE extmod, int typ
             VALUE data;
             st_data_t d;
 
-            if (!rb_obj_respond_to(klass, s_load, TRUE)) {
+            bool bitmap = bitmap_class_p(klass);
+            if (!bitmap && !rb_obj_respond_to(klass, s_load, TRUE)) {
                 rb_raise(rb_eTypeError, "class %"PRIsVALUE" needs to have method '_load'",
                          name);
             }
@@ -2195,7 +2234,8 @@ r_object_for(struct load_arg *arg, bool partial, int *ivp, VALUE extmod, int typ
                 r_ivar(data, NULL, arg);
                 *ivp = FALSE;
             }
-            v = load_funcall(arg, klass, s_load, 1, &data);
+            v = bitmap ? check_load_arg(bitmap_load(1, &data, klass), arg, name_s_load)
+                       : load_funcall(arg, klass, s_load, 1, &data);
             v = r_entry(v, arg);
             if (st_lookup(compat_allocator_tbl, (st_data_t)rb_get_alloc_func(klass), &d)) {
                 marshal_compat_t *compat = (marshal_compat_t*)d;

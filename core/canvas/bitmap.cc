@@ -27,6 +27,7 @@
 #include <algorithm>
 #include <cstring>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "SDL3_image/SDL_image.h"
@@ -237,6 +238,20 @@ Bitmap::Bitmap(URGE_EXCEPT, RefPtr<Bitmap> other)
     sampler_ = sampler_resource_->handle();
     CreateGroup();
   }
+}
+
+MARSHAL_DUMP_EXC_DEF(Bitmap) {
+  auto image = obj->ToImage(exception_state);
+  if (!image)
+    return {};
+  return Image::MarshalDump(exception_state, std::move(image));
+}
+
+MARSHAL_LOAD_DEF(Bitmap) {
+  auto image = Image::MarshalLoad(exception_state, std::move(data));
+  if (!image)
+    return nullptr;
+  return FromImage(exception_state, std::move(image));
 }
 
 RefPtr<Bitmap> Bitmap::FromSurface(URGE_EXCEPT, SDL_Surface* surface) {
@@ -628,9 +643,19 @@ void Bitmap::UpdateWithImage(URGE_EXCEPT, RefPtr<Image> image) {
 
   std::vector<std::uint8_t> pixels(static_cast<std::size_t>(data->pitch) *
                                    data->h);
-  SDL_PremultiplyAlpha(data->w, data->h, data->format, data->pixels,
-                       data->pitch, data->format, pixels.data(), data->pitch,
-                       false);
+  // Round to nearest, matching UnpremultiplyPixelRow. SDL truncates here,
+  // which can darken translucent pixels on each Bitmap -> Image -> Bitmap.
+  const auto* source = static_cast<const std::uint8_t*>(data->pixels);
+  for (int32_t y = 0; y < data->h; ++y) {
+    const auto offset = static_cast<std::size_t>(y) * data->pitch;
+    const auto* src = source + offset;
+    auto* dst = pixels.data() + offset;
+    for (int32_t x = 0; x < data->w; ++x, src += 4, dst += 4) {
+      for (int channel = 0; channel < 3; ++channel)
+        dst[channel] = (src[channel] * src[3] + 127) / 255;
+      dst[3] = src[3];
+    }
+  }
 
   BitmapQueue::WriteTexture(texture_, size_, pixels.data(), data->pitch);
   TouchContent();

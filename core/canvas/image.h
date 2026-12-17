@@ -45,6 +45,11 @@ class Image : public Disposable {
   Image(RefPtr<Image> other);
   ~Image() override;
 
+  URGE_BINDING(Binary : true)
+  MARSHAL_DUMP_EXC(Image);
+  URGE_BINDING()
+  MARSHAL_LOAD(Image);
+
   URGE_BINDING()
   int32_t Width();
   URGE_BINDING()
@@ -108,7 +113,7 @@ class Image : public Disposable {
 
   URGE_BINDING()
   static RefPtr<Image> FromDump(URGE_EXCEPT, std::string data);
-  URGE_BINDING()
+  URGE_BINDING(Binary : true)
   std::string ToDump(URGE_EXCEPT);
 
   URGE_BINDING()

@@ -25,6 +25,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <string>
+#include <utility>
 
 #include "SDL3_image/SDL_image.h"
 
@@ -79,6 +80,19 @@ Image::Image(RefPtr<Image> other)
 
 Image::~Image() {
   Disposable::Dispose();
+}
+
+MARSHAL_DUMP_EXC_DEF(Image) {
+  return obj->ToDump(exception_state);
+}
+
+MARSHAL_LOAD_DEF(Image) {
+  // FromDump can auto-detect other formats. Marshal only emits PNG.
+  if (!data.starts_with("\x89PNG\r\n\x1a\n")) {
+    exception_state.Throw(ExceptionState::kRGSSError, "invalid image dump");
+    return nullptr;
+  }
+  return FromDump(exception_state, std::move(data));
 }
 
 int32_t Image::Width() {
@@ -272,16 +286,16 @@ void Image::ClearRect(URGE_EXCEPT, RefPtr<Rect> rect) {
 
 RefPtr<Image> Image::FromDump(URGE_EXCEPT, std::string data) {
   auto* stream = SDL_IOFromConstMem(data.data(), data.size());
-  auto* image = IMG_LoadTyped_IO(stream, true, "PNG");
-
-  if (!image) {
-    exception_state.Throw(ExceptionState::kRGSSError, SDL_GetError());
-    return {};
-  }
-  if (image->format != kInternalPixelFormat) {
+  auto* image = stream ? IMG_LoadTyped_IO(stream, true, "PNG") : nullptr;
+  if (image && image->format != kInternalPixelFormat) {
     auto* converted_image = SDL_ConvertSurface(image, kInternalPixelFormat);
     SDL_DestroySurface(image);
     image = converted_image;
+  }
+  if (!image) {
+    exception_state.Throw(ExceptionState::kRGSSError, "invalid image dump: {}",
+                          SDL_GetError());
+    return nullptr;
   }
 
   return MakeRefCounted<Image>(image);
@@ -292,13 +306,24 @@ std::string Image::ToDump(URGE_EXCEPT) {
     return {};
 
   auto* stream = SDL_IOFromDynamicMem();
-  IMG_SavePNG_IO(image_, stream, false);
+  if (!stream || !IMG_SavePNG_IO(image_, stream, false)) {
+    exception_state.Throw(ExceptionState::kRGSSError, "image encoding failed: {}",
+                          SDL_GetError());
+    if (stream)
+      SDL_CloseIO(stream);
+    return {};
+  }
 
-  std::string data(static_cast<size_t>(SDL_GetIOSize(stream)), '\0');
-  SDL_SeekIO(stream, 0, SDL_IO_SEEK_SET);
-  SDL_ReadIO(stream, data.data(), data.size());
+  const auto size = SDL_GetIOSize(stream);
+  const auto* bytes = static_cast<const char*>(SDL_GetPointerProperty(
+      SDL_GetIOProperties(stream), SDL_PROP_IOSTREAM_DYNAMIC_MEMORY_POINTER,
+      nullptr));
+  std::string data;
+  if (bytes && size > 0)
+    data.assign(bytes, static_cast<size_t>(size));
+  else
+    exception_state.Throw(ExceptionState::kRGSSError, "empty image dump");
   SDL_CloseIO(stream);
-
   return data;
 }
 

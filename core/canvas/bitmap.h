@@ -52,6 +52,11 @@ class Bitmap : public Disposable {
   URGE_BINDING()
   Bitmap(URGE_EXCEPT, RefPtr<Bitmap> other);
 
+  URGE_BINDING(Binary : true)
+  MARSHAL_DUMP_EXC(Bitmap);
+  URGE_BINDING()
+  MARSHAL_LOAD(Bitmap);
+
   static RefPtr<Bitmap> FromSurface(URGE_EXCEPT, SDL_Surface* surface);
   ~Bitmap() override;
 

@@ -1065,19 +1065,35 @@ def emit_marshal(entry: dict) -> list[str]:
     # `_dump` takes the depth argument and ignores it, so it cannot go through
     # `emit_framework`: that would emit a `CheckArgc(argc, 0)` and reject every
     # real call from Marshal.
-    lines = [
-        "RB_FUNC(%s__dump) {" % name,
+    options = entry["marshal"]
+    has_exception = options.get("dump_has_exception", False)
+    lines = ["RB_FUNC(%s__dump) {" % name]
+    if name == "Bitmap":
+        # A prepended module's methods can be rebound to unrelated objects.
+        lines.append("  rb_check_typeddata(self, &kBitmapDataType);")
+    lines.extend([
         "  auto* self_obj = GetSelfData<urge::%s>(self);" % name,
         "",
+    ])
+    if has_exception:
+        lines.append("  urge::ExceptionState exception_state;")
+    args = "exception_state, " if has_exception else ""
+    lines.extend([
         "  std::string* result = nullptr;",
         "",
         "  {",
         "    result = new std::string(urge::%s::MarshalDump("
-        "urge::RefPtr<urge::%s>(self_obj)));" % (name, name),
+        "%surge::RefPtr<urge::%s>(self_obj)));" % (name, args, name),
         "  }",
-        "",
-    ]
-    lines.extend(emit_convert("std::string", "  "))
+    ])
+    if has_exception:
+        lines.extend([
+            "  if (exception_state.HadException())",
+            "    delete result;",
+            "  RaiseException(exception_state);",
+        ])
+    lines.append("")
+    lines.extend(emit_convert("std::string", "  ", options.get("binary", False)))
     lines.append("}")
     lines.append("")
     lines.extend(
@@ -1262,7 +1278,9 @@ def attr_macro(entry: dict, attr: dict, static: bool, marshalable: set[str]) -> 
             # for a value the engine may fail to produce).
             return "BINDING_ATTR_OBJECT_REF_EXC(%s, urge::%s, %s, urge::%s, "                    "k%sDataType, %s);" % (
                        owner, owner, name, inner, inner, check)
-        macro = "BINDING_ATTR_OBJECT" if inner in marshalable else "BINDING_ATTR_OBJECT_REF"
+        # Serializable images are shared resources, not value attributes.
+        by_value = inner in marshalable and inner not in {"Bitmap", "Image"}
+        macro = "BINDING_ATTR_OBJECT" if by_value else "BINDING_ATTR_OBJECT_REF"
         if name in DISPOSABLE_ATTRIBUTES.get(owner, ()):
             macro = "BINDING_DISPOSABLE_ATTR_OBJECT_REF"
         return "%s(%s, urge::%s, %s, urge::%s, k%sDataType, %s);" % (
@@ -1351,7 +1369,8 @@ def emit_init_function(entry: dict) -> list[str]:
                 '  DefineMethod(klass, "%s", %s_%s);'
                 % (item["ruby_name"], name, item["cpp_name"])
             )
-    if entry["marshal"]["dump"] and entry["marshal"]["load"]:
+    # Bitmap registers its protected hooks in InitBitmapBindingAppend.
+    if name != "Bitmap" and entry["marshal"]["dump"] and entry["marshal"]["load"]:
         lines.append('  DefineMethod(klass, "_dump", %s__dump);' % name)
         lines.append('  DefineClassMethod(klass, "_load", %s__load);' % name)
     if entry.get("equal"):

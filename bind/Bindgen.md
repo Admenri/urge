@@ -647,8 +647,8 @@ unsigned 明确拒绝负数（含负浮点输入），不使用 `NUM2ULL` 的负
 
 `RefPtr<Obj>` 按**目标类是否可 Marshal** 选择：
 
-- 目标类同时带标记声明了 `MARSHAL_DUMP`/`MARSHAL_LOAD` → `BINDING_ATTR_OBJECT`
-  （每次读取新建包装对象，因为引擎可能换一个指针出来）
+- 支持 Marshal 的值对象使用 `BINDING_ATTR_OBJECT`。可共享的 `Bitmap` 和 `Image`
+  保留引用缓存，确保读取时能取回原来的 Ruby 包装对象。
 - 否则 → `BINDING_ATTR_OBJECT_REF`（包装对象缓存在 `@_<name>` 实例变量里，重复读取
   返回同一个 Ruby 对象，`equal?` 成立）
 - 随 `dispose` 失效的引用在生成器的 `DISPOSABLE_ATTRIBUTES` 中列出，例如
@@ -662,7 +662,7 @@ unsigned 明确拒绝负数（含负浮点输入），不使用 `NUM2ULL` 的负
 例如 `Sprite#src_rect`、`Plane#color` 和 `Viewport#tone` 使用 `BINDING_ATTR_OBJECT`，
 `Bitmap#font` 和 `Node#position` 使用 `BINDING_ATTR_OBJECT_REF`。
 
-导出区同时声明 `MARSHAL_DUMP` 和 `MARSHAL_LOAD` 的类（`Color`、`Rect`、`Table`、`Tone`）
+导出区同时声明 `MARSHAL_DUMP`（或 `MARSHAL_DUMP_EXC`）和 `MARSHAL_LOAD` 的类
 生成 `_dump` 实例方法与 `_load` 类方法：
 
 ```cpp
@@ -692,8 +692,16 @@ RB_FUNC(Class__load) {
 }
 ```
 
-`_dump` 用 `DefineMethod(klass, "_dump", ...)`、`_load` 用
-`DefineClassMethod(klass, "_load", ...)` 注册。
+默认通过 `DefineMethod` 和 `DefineClassMethod` 注册这两个方法。
+`MARSHAL_DUMP_EXC` 让 `MarshalDump` 接收 `URGE_EXCEPT`，可报告读回或编码错误。
+`URGE_BINDING(Binary : true)` 让 `_dump` 返回 ASCII-8BIT 字符串。
+
+`Image` 沿用 `to_dump` 和 `from_dump` 的 PNG 格式。`Bitmap` 通过 C++ 的
+`ToImage` 和 `FromImage` 调用同一套编解码，只保存尺寸和像素。字体、采样器和
+脚本实例变量不写入位图数据。`InitBitmapBindingAppend` 通过前置模块保留
+`Bitmap#_dump` 和 `Bitmap._load`，脚本可重新定义同名方法。内置 CRuby 按分配器
+识别 Bitmap 及其子类，直接调用注册的 C 函数，避免单例方法或优先级更高的
+`marshal_dump` 改变存档格式。其他类保持 Ruby 的常规分派。
 
 ### 值相等（`KLASS_EQUAL`）
 
@@ -967,7 +975,7 @@ void InitTilemapVXBindingAppend(VALUE klass) {
 结构槽位与上面两条并列，不是"函数命名"：
 
 - 构造函数 → `initialize`、拷贝构造 → `initialize_copy`；
-- `MARSHAL_DUMP`/`MARSHAL_LOAD` → `_dump`/`_load`；
+- `MARSHAL_DUMP` 或 `MARSHAL_DUMP_EXC` 与 `MARSHAL_LOAD` → `_dump`/`_load`；
 - `KLASS_EQUAL` → `==` / `eql?` / `===`（一个函数注册三个名字）；
 - `ATTR(type, name)` → `name` 与 `name=`（写入侧 `name=`）。
 
@@ -1023,7 +1031,7 @@ class / module 条目字段：
 | `attributes` / `class_attributes` | `ATTR(...)` / `static ATTR(...)` → 读写对；ReadOnly 时 `readonly: true`、`setter: null` |
 | `data_attributes` | 公开数据成员按同一规则生成读写对（urge 的头文件里没有这类声明） |
 | `constants` | 带标记的公开 `enum` 枚举项/整数 `static constexpr` → `{name, cpp_name, value}`；作用域枚举的 `cpp_name` 包含枚举名，注册成类/模块常量 |
-| `marshal` | `{dump, load}`，两者都为 `true` 才生成 `_dump`/`_load` |
+| `marshal` | `dump` 和 `load` 都为 `true` 才生成 `_dump`/`_load`，可选 `dump_has_exception` 和 `binary` |
 | `index` | `URGE_BINDING(Name:)` 标出的 `{get, set}`（`Table#[]`/`#[]=`） |
 | `functions` | 模块函数；属性读写对是两条 `attr: true` 条目，带 `setter` 与 `attr_value_type` |
 | `unsupported` | 被跳过的声明及原因（内部参数类型等） |
@@ -1037,7 +1045,7 @@ class / module 条目字段：
 
 - 每个导出声明都有对应实现和注册；每个重载/默认参数的数量分支完整。
 - 每个类（含叶子类）都注册了 `rb_define_alloc_func`。
-- 属性宏选择符合上文规则；`_dump`/`_load` 已为 `Color`/`Rect`/`Table`/`Tone` 生成。
+- 属性宏选择符合上文规则；`_dump`/`_load` 已为 `Bitmap`、`Image`、`Color`、`Rect`、`Table` 和 `Tone` 生成。
 - 对比每个 `binding_*.cc` 中 `DefineMethod`/`DefineClassMethod`/`DefineModuleFunction`
   的注册名，确保全部出现在 JSON 中；任何注册名缺失或多余都说明扫描规则或命名映射
   需要同步更新。

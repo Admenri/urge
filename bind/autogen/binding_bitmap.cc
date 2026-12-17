@@ -25,6 +25,7 @@
 // --- GENERATED INCLUDES END ---
 
 // --- HANDWRITTEN INCLUDES BEGIN ---
+#include "ruby/urge_marshal.h"
 // --- HANDWRITTEN INCLUDES END ---
 
 namespace binding {
@@ -34,7 +35,7 @@ namespace binding {
 
 // --- GENERATED BEGIN ---
 // -------------------------------------------------------------------------
-// Bitmap  (core/canvas/bitmap.h:46-163)
+// Bitmap  (core/canvas/bitmap.h:46-168)
 // -------------------------------------------------------------------------
 
 RB_DEF_TYPE_INHERIT(Bitmap, Disposable);
@@ -103,6 +104,43 @@ RB_FUNC(Bitmap_initialize_copy) {
   RaiseException(exception_state);
 
   return AttachOwnedObject(self, result, kBitmapDataType);
+}
+
+RB_FUNC(Bitmap__dump) {
+  rb_check_typeddata(self, &kBitmapDataType);
+  auto* self_obj = GetSelfData<urge::Bitmap>(self);
+
+  urge::ExceptionState exception_state;
+  std::string* result = nullptr;
+
+  {
+    result = new std::string(urge::Bitmap::MarshalDump(exception_state, urge::RefPtr<urge::Bitmap>(self_obj)));
+  }
+  if (exception_state.HadException())
+    delete result;
+  RaiseException(exception_state);
+
+  return WrapOwnedString(result, true);
+}
+
+RB_FUNC(Bitmap__load) {
+  VALUE data_val = Qnil;
+  CheckArgc(argc, 1);
+  ParseArgs(argc, argv, "o", &data_val);
+  data_val = rb_obj_as_string(data_val);
+
+  urge::ExceptionState exception_state;
+  urge::Bitmap* result = nullptr;
+
+  {
+    urge::RefPtr<urge::Bitmap> value = urge::Bitmap::MarshalLoad(exception_state, CopyRubyString(data_val));
+    result = exception_state.HadException() ? nullptr : value.get();
+    if (result)
+      result->AddRef();
+  }
+  RaiseException(exception_state);
+
+  return LoadOwnedObject(self, result, kBitmapDataType);
 }
 
 RB_FUNC(Bitmap_Width) {
@@ -862,13 +900,20 @@ void InitBitmapBinding() {
 // --- GENERATED END ---
 
 // --- HANDWRITTEN INIT BEGIN ---
-// Runs at the end of InitBitmapBinding(), with `klass` the class the
-// initialiser built. Patches the IR cannot express -- a proxy
-// class, a method whose Ruby signature differs from its C++ one --
-// belong here. The block is preserved verbatim; empty it and the
-// generator writes this body back.
 void InitBitmapBindingAppend(VALUE klass) {
-  (void)klass;
+  // Keep direct calls to the hooks native when scripts reopen Bitmap.
+  // Marshal itself must also bypass singleton methods and marshal_dump.
+  VALUE instance_methods = rb_module_new();
+  DefineMethod(instance_methods, "_dump", Bitmap__dump);
+  rb_prepend_module(klass, instance_methods);
+  rb_obj_freeze(instance_methods);
+
+  VALUE class_methods = rb_module_new();
+  DefineMethod(class_methods, "_load", Bitmap__load);
+  rb_prepend_module(rb_singleton_class(klass), class_methods);
+  rb_obj_freeze(class_methods);
+
+  rb_urge_set_bitmap_marshal(klass, Bitmap__dump, Bitmap__load);
 }
 // --- HANDWRITTEN INIT END ---
 

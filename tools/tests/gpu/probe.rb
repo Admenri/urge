@@ -384,6 +384,97 @@ ensure
   world.dispose if world
 end
 
+check('Image Marshal shares its binary PNG format with Bitmap') do
+  image = Image.new(3, 2)
+  image.set_pixel(1, 0, Color.new(71, 39, 205, 127))
+  image.set_pixel(0, 1, Color.new(23, 45, 67, 0))
+  png = image._dump(-1)
+  assert(png.encoding == Encoding::BINARY && png.start_with?("\x89PNG".b), 'invalid image payload')
+  assert(png == image.to_dump, 'Image dump formats differ')
+  copy = Marshal.load(Marshal.dump(image))
+  assert(copy.width == 3 && copy.height == 2, 'wrong image dimensions')
+  assert(copy.get_pixel(1, 0) == image.get_pixel(1, 0), 'changed translucent image pixel')
+  assert(copy.get_pixel(0, 1) == image.get_pixel(0, 1), 'lost transparent RGB')
+  bitmap = Bitmap._load(png)
+  cpu = bitmap.to_image
+  assert(bitmap._dump(-1) == cpu._dump(-1), 'Bitmap did not use the Image payload')
+  expect_gpu_error { Image._load('') }
+  expect_gpu_error { Image._load(png[0, 12]) }
+  image.dispose
+  expect_gpu_error { Marshal.dump(image) }
+ensure
+  image.dispose if image
+  copy.dispose if copy
+  bitmap.dispose if bitmap
+  cpu.dispose if cpu
+end
+
+check('Bitmap Marshal preserves pending draws, alpha and shared references') do
+  bitmap = Bitmap.new(3, 2)
+  bitmap.set_pixel(0, 0, Color.new(255, 0, 0))
+  bitmap.set_pixel(2, 1, Color.new(71, 39, 205, 127))
+  bytes = Marshal.dump([bitmap, bitmap])
+  pixel = bitmap.get_pixel(2, 1)
+  bitmap.dispose
+  expect_gpu_error { Marshal.dump(bitmap) }
+
+  copy, same = Marshal.load(bytes)
+  assert(copy.equal?(same), 'lost shared bitmap reference')
+  assert(copy.width == 3 && copy.height == 2, 'wrong bitmap dimensions')
+  assert(copy.get_pixel(0, 0).red == 255 && copy.get_pixel(1, 0).alpha == 0, 'bad opaque or clear pixel')
+  assert(pixel.alpha == 127 && copy.get_pixel(2, 1) == pixel, 'changed translucent pixel')
+
+  raw = copy._dump(-1)
+  assert(raw.encoding == Encoding::BINARY, 'bitmap payload must be binary')
+  expect_gpu_error { Bitmap._load('') }
+  expect_gpu_error { Bitmap._load(raw[0, 12]) }
+ensure
+  bitmap.dispose if bitmap
+  copy.dispose if copy
+end
+
+check('Bitmap Marshal ignores script overrides without blocking class extensions') do
+  bitmap = Bitmap.new(2, 1)
+  bitmap.set_pixel(1, 0, Color.new(0, 255, 0))
+  raw = bitmap._dump(-1)
+  bytes = Marshal.dump(bitmap)
+  bitmap.font.size = 24
+  bitmap.instance_variable_set(:@callback, proc {})
+  assert(Marshal.dump(bitmap) == bytes, 'Ruby state leaked into native bitmap payload')
+  class Image
+    def _dump(depth) = raise('script Image#_dump')
+    def self._load(data) = raise('script Image._load')
+  end
+  class Bitmap
+    def _dump(depth) = raise('script _dump')
+    def self._load(data) = raise('script _load')
+    def marshal_dump = raise('script marshal_dump')
+    def marshal_load(data) = raise('script marshal_load')
+    def extension_method = :ok
+  end
+
+  assert(bitmap.extension_method == :ok, 'ordinary methods blocked')
+  assert(bitmap._dump(-1) == raw, 'direct _dump changed')
+  direct = Bitmap._load(raw)
+  assert(direct.get_pixel(1, 0).green == 255, 'direct _load changed')
+  assert(Marshal.dump(bitmap) == bytes, 'class override changed bytes')
+  bitmap.define_singleton_method(:marshal_dump) { raise 'singleton marshal_dump' }
+  bitmap.define_singleton_method(:_dump) { |_| raise 'singleton _dump' }
+  Bitmap.singleton_class.prepend(Module.new { def _load(data) = raise('prepended _load') })
+  copy = Marshal.load(Marshal.dump(bitmap))
+  assert(copy.get_pixel(1, 0).green == 255, 'native round trip failed')
+  child = CopyCacheBitmap.new(1, 1)
+  loaded_child = Marshal.load(Marshal.dump(child))
+  assert(loaded_child.class == CopyCacheBitmap, 'lost bitmap subclass')
+  assert(Marshal.load(Marshal.dump(Rect.new(1, 2, 3, 4))).width == 3, 'unrelated Marshal hook failed')
+ensure
+  loaded_child.dispose if loaded_child
+  child.dispose if child
+  bitmap.dispose if bitmap
+  direct.dispose if direct
+  copy.dispose if copy
+end
+
 $buffers.each(&:destroy)
 $results << 'ALL_OK' unless $results.any? { |line| line.start_with?('FAIL') }
 File.write('gpu-results.txt', $results.join("\n") + "\n")
