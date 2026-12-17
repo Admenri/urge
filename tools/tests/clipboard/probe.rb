@@ -24,12 +24,21 @@ ensure
 end
 image = Image.new(3, 2)
 image.set_pixel(2, 1, Color.new(255, 0, 0, 128))
+check(URGE::Clipboard.set_text(text), 'prior text')
 check(URGE::Clipboard.set_image(image), 'write image')
 image.clear
 image.dispose
 GC.start
 check(!URGE::Clipboard.has_text? && URGE::Clipboard.get_text.nil?, 'no text')
 check(URGE::Clipboard.has_image?, 'image present')
+if RUBY_PLATFORM.match?(/mswin|mingw/)
+  available = Win32API.new('user32', 'IsClipboardFormatAvailable', 'I', 'I')
+  register = Win32API.new('user32', 'RegisterClipboardFormatA', 'P', 'I')
+  check(available.call(register.call("PNG\0")) != 0, 'registered PNG')
+  check(available.call(8) != 0, 'CF_DIB for bitmap readers')
+  rtf = register.call("Rich Text Format\0")
+  check(available.call(rtf) != 0, 'embedded picture for rich text editors')
+end
 copy = URGE::Clipboard.get_image
 check(copy.is_a?(Image) && copy.width == 3 && copy.height == 2, 'image dimensions')
 check(copy.get_pixel(2, 1) == Color.new(255, 0, 0, 128), 'image snapshot')

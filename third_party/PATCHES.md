@@ -42,6 +42,13 @@
 - Tint 在桌面 GLSL 4.50 之前用条件分支代替整数和布尔 `mix`，避免 OpenGL 4.4 驱动误把
   WGSL `select`（包括整数除法保护生成的 `select`）解析为浮点调用。
 
+## `ruby` —— Android 上从 Fiber 调用 JNI
+
+- 文件：`cont.c`、`core/common/android_stack.h`。
+- RGSS3 地图事件在 Ruby Fiber 上运行。Fiber 使用独立的机器栈，ART 进入 Java 时按原生线程的栈边界检查，可能抛出 `StackOverflowError`，下一次 JNI 调用随即中止进程。
+- Android 的根 Fiber 切出时保留原栈上下文。输入法、文本剪贴板和屏幕方向的 JNI 调用同步借用同一线程的原栈，完成后直接返回调用方。回调期间不能进入 Ruby、切换 Fiber 或抛出异常。
+- 回归脚本：`tools/tests/text_input/probe.rb`，在隔离剪贴板的 Android 模拟器中运行，覆盖地图事件、嵌套 Fiber 和快速开关输入法。
+
 ## `ruby` —— Emscripten 上 `rb_execarg_commandline` 只有声明没有定义
 
 - 文件：`process.c`，`rb_execarg_commandline()` 的定义

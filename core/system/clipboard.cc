@@ -30,6 +30,15 @@
 #include "core/canvas/image.h"
 #include "core/common/android_stack.h"
 
+#if defined(SDL_PLATFORM_WIN32)
+#include <windows.h>
+
+#include <memory>
+
+#include "SDL3/SDL_timer.h"
+#include "SDL3/SDL_video.h"
+#endif
+
 #if defined(OS_EMSCRIPTEN)
 #include <emscripten.h>
 
@@ -96,6 +105,130 @@ std::string ReadClipboard(bool image) {
 constexpr const char* kImageTypes[] = {
     "image/png", "image/bmp", "image/jpeg", "image/webp", "image/tiff"};
 
+#if defined(SDL_PLATFORM_WIN32)
+// SDL's Windows driver publishes only the first advertised image format.
+// Publish PNG, a native bitmap and an embedded RTF picture together.
+using ClipboardBlock = std::unique_ptr<void, decltype(&GlobalFree)>;
+
+// Some RichEdit controls only paste pictures embedded in rich text. Hex DIB
+// works even in readers that ignore PNG blips or binary RTF payloads.
+ClipboardBlock MakeRichText(const BITMAPINFOHEADER* dib) {
+  ClipboardBlock result(nullptr, GlobalFree);
+  char prefix[160];
+  // 15 twips per pixel at 96 dpi.
+  const int length = SDL_snprintf(
+      prefix, sizeof(prefix),
+      R"({\rtf1\ansi{\pict\dibitmap0\picw%ld\pich%ld\picwgoal%lld\pichgoal%lld )",
+      dib->biWidth, dib->biHeight, 15LL * dib->biWidth, 15LL * dib->biHeight);
+  const size_t size = sizeof(*dib) + dib->biSizeImage;
+  if (length <= 0 || static_cast<size_t>(length) >= sizeof(prefix) ||
+      size > (SIZE_MAX - length - 3) / 2)
+    return result;
+
+  result.reset(GlobalAlloc(GMEM_MOVEABLE, length + size * 2 + 3));
+  if (!result)
+    return result;
+  auto* dst = static_cast<char*>(GlobalLock(result.get()));
+  if (!dst) {
+    result.reset();
+    return result;
+  }
+  SDL_memcpy(dst, prefix, length);
+  dst += length;
+  constexpr char hex[] = "0123456789abcdef";
+  const auto* bytes = reinterpret_cast<const Uint8*>(dib);
+  for (size_t i = 0; i < size; ++i) {
+    *dst++ = hex[bytes[i] >> 4];
+    *dst++ = hex[bytes[i] & 15];
+  }
+  SDL_memcpy(dst, "}}", 3);
+  GlobalUnlock(result.get());
+  return result;
+}
+
+ClipboardBlock MakeDIB(SDL_Surface* image, ClipboardBlock& rich_text) {
+  std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> bgr(
+      SDL_ConvertSurface(image, SDL_PIXELFORMAT_BGR24), SDL_DestroySurface);
+  ClipboardBlock dib(nullptr, GlobalFree);
+  if (!bgr || bgr->w <= 0 || bgr->h <= 0)
+    return dib;
+
+  // BI_RGB rows are bottom-up and padded to DWORD boundaries.
+  const size_t row_bytes = static_cast<size_t>(bgr->w) * 3;
+  const size_t stride = (row_bytes + 3) & ~size_t{3};
+  if (stride > (UINT32_MAX - sizeof(BITMAPINFOHEADER)) / bgr->h)
+    return dib;
+  dib.reset(GlobalAlloc(GHND, sizeof(BITMAPINFOHEADER) + stride * bgr->h));
+  if (!dib)
+    return dib;
+  auto* header = static_cast<BITMAPINFOHEADER*>(GlobalLock(dib.get()));
+  if (!header) {
+    dib.reset();
+    return dib;
+  }
+  header->biSize = sizeof(*header);
+  header->biWidth = bgr->w;
+  header->biHeight = bgr->h;
+  header->biPlanes = 1;
+  header->biBitCount = 24;
+  header->biCompression = BI_RGB;
+  header->biSizeImage = static_cast<DWORD>(stride * bgr->h);
+  auto* dst = reinterpret_cast<Uint8*>(header + 1);
+  const auto* src = static_cast<const Uint8*>(bgr->pixels);
+  for (int y = 0; y < bgr->h; ++y) {
+    SDL_memcpy(dst + (bgr->h - 1 - y) * stride, src, row_bytes);
+    src += bgr->pitch;
+  }
+  rich_text = MakeRichText(header);
+  GlobalUnlock(dib.get());
+  return dib;
+}
+
+bool WriteWindowsImage(SDL_Surface* image, const std::string& png) {
+  SDL_Window** windows = SDL_GetWindows(nullptr);
+  SDL_Window* window = windows ? windows[0] : nullptr;
+  SDL_free(windows);
+  if (!window)
+    return false;
+  const auto properties = SDL_GetWindowProperties(window);
+  auto hwnd = static_cast<HWND>(SDL_GetPointerProperty(
+      properties, SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr));
+  const UINT format = RegisterClipboardFormatW(L"PNG");
+  if (!hwnd || !format)
+    return false;
+
+  // Allocate the required formats before replacing the clipboard. The larger
+  // RTF fallback is optional, so memory pressure cannot prevent a PNG copy.
+  ClipboardBlock data(GlobalAlloc(GMEM_MOVEABLE, png.size()), GlobalFree);
+  ClipboardBlock rich_text(nullptr, GlobalFree);
+  auto dib = MakeDIB(image, rich_text);
+  const UINT rtf = RegisterClipboardFormatW(L"Rich Text Format");
+  if (!dib || !data)
+    return false;
+  void* bytes = GlobalLock(data.get());
+  if (!bytes)
+    return false;
+  SDL_memcpy(bytes, png.data(), png.size());
+  GlobalUnlock(data.get());
+
+  for (int attempt = 0; !OpenClipboard(hwnd); ++attempt) {
+    if (attempt == 2)
+      return false;
+    SDL_Delay(10);
+  }
+  if (EmptyClipboard()) {
+    // Windows owns only handles successfully transferred to it.
+    if (SetClipboardData(format, data.get()))
+      data.release();
+    if (SetClipboardData(CF_DIB, dib.get()))
+      dib.release();
+    if (rtf && rich_text && SetClipboardData(rtf, rich_text.get()))
+      rich_text.release();
+  }
+  CloseClipboard();
+  return !data && !dib;
+}
+#else
 // SDL can request the data long after the source Image is changed or disposed.
 const void* SDLCALL ProvidePNG(void* userdata, const char* mime, size_t* size) {
   if (!mime)
@@ -109,6 +242,7 @@ void SDLCALL ReleasePNG(void* userdata) {
   delete static_cast<std::string*>(userdata);
 }
 #endif
+#endif
 
 }  // namespace
 
@@ -118,7 +252,8 @@ bool Clipboard::SetText(std::string text) {
 #if defined(OS_EMSCRIPTEN)
   return WebWriteClipboard(text.c_str(), text.size(), false);
 #else
-  return OnAndroidThreadStack([&] { return SDL_SetClipboardText(text.c_str()); });
+  return OnAndroidThreadStack(
+      [&] { return SDL_SetClipboardText(text.c_str()); });
 #endif
 }
 
@@ -127,6 +262,10 @@ bool Clipboard::HasText() {
     return false;
 #if defined(OS_EMSCRIPTEN)
   return WebReadClipboard(false, nullptr) != 0;
+#elif defined(SDL_PLATFORM_WIN32)
+  // SDL may still cache the previous text until it pumps the clipboard event.
+  return IsClipboardFormatAvailable(CF_UNICODETEXT) ||
+         IsClipboardFormatAvailable(CF_TEXT);
 #else
   return OnAndroidThreadStack(SDL_HasClipboardText);
 #endif
@@ -159,6 +298,8 @@ bool Clipboard::SetImage(URGE_EXCEPT, RefPtr<Image> image) {
     return false;
 #if defined(OS_EMSCRIPTEN)
   return WebWriteClipboard(png.data(), png.size(), true);
+#elif defined(SDL_PLATFORM_WIN32)
+  return WriteWindowsImage(image->image(), png);
 #else
   // SDL invokes the cleanup callback on failure as well as on replacement.
   return SDL_SetClipboardData(ProvidePNG, ReleasePNG,

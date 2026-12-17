@@ -8,6 +8,7 @@
 #include "SDL3/SDL_hints.h"
 #include "SDL3/SDL_stdinc.h"
 #include "SDL3/SDL_system.h"
+#include "core/common/android_stack.h"
 
 namespace urge {
 
@@ -69,7 +70,9 @@ bool RequestScreenOrientation(ScreenOrientation orientation) {
   // Writing the hint alone only affects future SDL window operations.
   const int mode = orientation == ScreenOrientation::kLandscape ? kLandscapeMode
                                                                 : kPortraitMode;
-  if (!SDL_SendAndroidMessage(kSetScreenOrientationCommand, mode))
+  if (!OnAndroidThreadStack([mode] {
+        return SDL_SendAndroidMessage(kSetScreenOrientationCommand, mode);
+      }))
     return false;
 
   // A later SDL resizability change must not restore the startup orientation.

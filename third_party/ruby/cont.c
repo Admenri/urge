@@ -1605,6 +1605,50 @@ cont_restore_thread(rb_context_t *cont)
     }
 }
 
+#ifdef __ANDROID__
+/* URGE: ART checks the stack pointer against the native thread's stack
+ * bounds on JNI entry. A Ruby fiber's mmap'd stack is outside those bounds.
+ * Borrow the suspended root stack for a synchronous native-only call without
+ * yielding to Ruby or changing the current execution context. */
+struct urge_thread_stack {
+    struct coroutine_context *root;
+    void (*call)(void *);
+    void *arg;
+};
+
+static _Thread_local struct urge_thread_stack *urge_parked_stack;
+
+void
+urge_android_on_thread_stack(void (*call)(void *), void *arg)
+{
+    struct urge_thread_stack *stack = urge_parked_stack;
+    if (!stack) {
+        call(arg);
+        return;
+    }
+
+    struct coroutine_context caller = {0};
+    stack->call = call;
+    stack->arg = arg;
+    coroutine_transfer(&caller, stack->root);
+}
+
+static struct coroutine_context *
+urge_transfer_from_root(struct coroutine_context *root, struct coroutine_context *to)
+{
+    for (;;) {
+        struct urge_thread_stack stack = {root, NULL, NULL};
+        urge_parked_stack = &stack;
+        struct coroutine_context *from = coroutine_transfer(root, to);
+        urge_parked_stack = NULL;
+        if (!stack.call) return from; /* normal Ruby yield or termination */
+
+        stack.call(stack.arg);
+        to = from; /* resume the native caller, including in nested fibers */
+    }
+}
+#endif
+
 NOINLINE(static void fiber_setcontext(rb_fiber_t *new_fiber, rb_fiber_t *old_fiber));
 
 static void
@@ -1638,7 +1682,16 @@ fiber_setcontext(rb_fiber_t *new_fiber, rb_fiber_t *old_fiber)
 #endif
 
     /* swap machine context */
-    struct coroutine_context * from = coroutine_transfer(&old_fiber->context, &new_fiber->context);
+    struct coroutine_context *from;
+#ifdef __ANDROID__
+    if (old_fiber == th->root_fiber) {
+        from = urge_transfer_from_root(&old_fiber->context, &new_fiber->context);
+    }
+    else
+#endif
+    {
+        from = coroutine_transfer(&old_fiber->context, &new_fiber->context);
+    }
 
 #if defined(COROUTINE_SANITIZE_ADDRESS)
     __sanitizer_finish_switch_fiber(old_fiber->context.fake_stack, NULL, NULL);

@@ -62,6 +62,15 @@ public class URGEActivity extends SDLActivity {
 
     // Keep in sync with core/input/text_input.cc.
     private static final int COMMAND_SHOW_TEXT_INPUT = COMMAND_USER + 1;
+    private static final int COMMAND_HIDE_TEXT_INPUT = COMMAND_USER + 2;
+
+    // Translate before enqueueing so an immediate disable/enable still runs
+    // in order with SDL's own editor creation and focus tasks.
+    @Override
+    protected boolean sendCommand(int command, Object data) {
+        return super.sendCommand(command == COMMAND_HIDE_TEXT_INPUT
+                ? COMMAND_TEXTEDIT_HIDE : command, data);
+    }
 
     /** Called by SDL's command handler on the Android UI thread. */
     @Override

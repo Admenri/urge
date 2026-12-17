@@ -22,6 +22,7 @@
 
 #include "core/input/text_input.h"
 
+#include "SDL3/SDL_init.h"
 #include "SDL3/SDL_keyboard.h"
 
 #if defined(SDL_PLATFORM_ANDROID)
@@ -29,6 +30,7 @@
 #include "SDL3/SDL_system.h"
 #endif
 
+#include "core/common/android_stack.h"
 #include "core/graphics/graphics.h"
 
 namespace urge {
@@ -36,13 +38,15 @@ namespace urge {
 namespace {
 
 #if defined(SDL_PLATFORM_ANDROID)
-// Keep in sync with URGEActivity.COMMAND_SHOW_TEXT_INPUT and
-// SDLActivity.COMMAND_TEXTEDIT_HIDE, respectively.
+// SDL_SendAndroidMessage only accepts application commands (>= 0x8000).
+// Keep in sync with URGEActivity.
 constexpr Uint32 kShowTextInputCommand = 0x8001;
-constexpr Uint32 kHideTextEditorCommand = 3;
+constexpr Uint32 kHideTextEditorCommand = 0x8002;
 #endif
 
 SDL_Window* CurrentWindow() {
+  if (!SDL_IsMainThread())
+    return nullptr;
   auto* graphics = Graphics::TryGet();
   return graphics ? graphics->window() : nullptr;
 }
@@ -84,14 +88,16 @@ bool TextInput::Enable(URGE_EXCEPT, RefPtr<Rect> region) {
   }
 
   ResetComposition(&composition_, &editing_start_, &editing_length_);
-  const bool started = SDL_StartTextInput(window);
+  return OnAndroidThreadStack([window] {
+    const bool started = SDL_StartTextInput(window);
 #if defined(SDL_PLATFORM_ANDROID)
-  // SDL queues creation and focus of its editor on the UI thread. This
-  // message runs after that task and requests the IME for the same editor.
-  if (started && SDL_GetHintBoolean(SDL_HINT_ENABLE_SCREEN_KEYBOARD, true))
-    SDL_SendAndroidMessage(kShowTextInputCommand, 0);
+    // SDL queues creation and focus of its editor on the UI thread. This
+    // message runs after that task and requests the IME for the same editor.
+    if (started && SDL_GetHintBoolean(SDL_HINT_ENABLE_SCREEN_KEYBOARD, true))
+      SDL_SendAndroidMessage(kShowTextInputCommand, 0);
 #endif
-  return started;
+    return started;
+  });
 }
 
 bool TextInput::Disable(URGE_EXCEPT) {
@@ -99,19 +105,24 @@ bool TextInput::Disable(URGE_EXCEPT) {
   if (!window)
     return false;
 
+  const bool stopped = OnAndroidThreadStack([window] {
 #if defined(SDL_PLATFORM_ANDROID)
-  const bool keyboard_was_shown = SDL_ScreenKeyboardShown(window);
+    const bool pending = SDL_TextInputActive(window) &&
+                         !SDL_ScreenKeyboardShown(window) &&
+                         SDL_GetHintBoolean(SDL_HINT_ENABLE_SCREEN_KEYBOARD, true);
 #endif
-  const bool result = SDL_StopTextInput(window);
+    const bool result = SDL_StopTextInput(window);
 #if defined(SDL_PLATFORM_ANDROID)
-  // SDL only queues its hide command once visibility is reported. Cancel a
-  // pending show as well, in case the script disables input before that report.
-  if (result && !keyboard_was_shown)
-    SDL_SendAndroidMessage(kHideTextEditorCommand, 0);
+    // SDL only queues its hide command once visibility is reported. Cancel a
+    // pending show as well, in case the script disables input before that report.
+    if (result && pending)
+      SDL_SendAndroidMessage(kHideTextEditorCommand, 0);
 #endif
+    return result;
+  });
   SDL_SetTextInputArea(window, nullptr, 0);
   ResetComposition(&composition_, &editing_start_, &editing_length_);
-  return result;
+  return stopped;
 }
 
 bool TextInput::IsActive() {
