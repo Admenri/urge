@@ -9,7 +9,7 @@
     {
       "name": "win64-base",
       "displayName": "Windows x64 (Visual Studio)",
-      "description": "Shared toolchain for every win64 preset: Visual Studio generator, x64 host and target. RelWithDebInfo is the default configuration, picked by the build presets.",
+      "description": "Shared toolchain for every win64 preset: Visual Studio generator, x64 host and target. Release is the default configuration, picked by the build presets.",
       "hidden": true,
       "generator": "Visual Studio 18 2026",
       "architecture": {
@@ -90,9 +90,9 @@
   "buildPresets": [
     {
       "name": "win64-vendored-ruby",
-      "displayName": "Build Game (bundled CRuby, RelWithDebInfo)",
+      "displayName": "Build Game (bundled CRuby, Release)",
       "configurePreset": "win64-vendored-ruby",
-      "configuration": "RelWithDebInfo"
+      "configuration": "Release"
     },
     {
       "name": "win64-vendored-ruby-debug",

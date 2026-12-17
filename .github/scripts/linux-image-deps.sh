@@ -104,12 +104,12 @@ unset(_urge_ci_image_prefix)
 CMAKE
 
 # EL8's libavif is older than SDL_image's required version. Use the pinned
-# repository sources, including both halves of AOM's AV1 codec.
+# repository sources, with the AOM decoder only. URGE writes PNG.
 cmake -S "$aom_source" -B "$work/aom" -G Ninja \
   -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_INSTALL_PREFIX="$prefix" -DCMAKE_INSTALL_LIBDIR=lib \
   -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DBUILD_SHARED_LIBS=OFF \
-  -DCONFIG_PIC=1 -DCONFIG_AV1_ENCODER=1 -DCONFIG_AV1_DECODER=1 \
+  -DCONFIG_PIC=1 -DCONFIG_AV1_ENCODER=0 -DCONFIG_AV1_DECODER=1 \
   -DENABLE_NASM=ON -DENABLE_DOCS=OFF -DENABLE_EXAMPLES=OFF \
   -DENABLE_TESTS=OFF -DENABLE_TESTDATA=OFF -DENABLE_TOOLS=OFF
 cmake --build "$work/aom" --parallel "$parallel"
@@ -121,7 +121,7 @@ cmake -S "$avif_source" -B "$work/libavif" -G Ninja \
   -DCMAKE_INSTALL_PREFIX="$prefix" -DCMAKE_INSTALL_LIBDIR=lib \
   -DCMAKE_PREFIX_PATH="$prefix" -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
   -DBUILD_SHARED_LIBS=OFF \
-  -DAVIF_CODEC_AOM=SYSTEM -DAVIF_CODEC_AOM_ENCODE=ON -DAVIF_CODEC_AOM_DECODE=ON \
+  -DAVIF_CODEC_AOM=SYSTEM -DAVIF_CODEC_AOM_ENCODE=OFF -DAVIF_CODEC_AOM_DECODE=ON \
   -DAOM_LIBRARY="$prefix/lib/libaom.a" -DAOM_INCLUDE_DIR="$prefix/include" \
   -DAVIF_CODEC_DAV1D=OFF -DAVIF_CODEC_LIBGAV1=OFF -DAVIF_CODEC_RAV1E=OFF \
   -DAVIF_CODEC_SVT=OFF -DAVIF_CODEC_AVM=OFF \

@@ -660,9 +660,9 @@ if (DAWN_ENABLE_SPIRV_VALIDATION)
     list(APPEND sources
         "SpirvValidation.cpp"
     )
-    list(APPEND conditional_private_depends
-        SPIRV-Tools-opt
-    )
+    # Validation and disassembly use the base library. Tint's optional SPIR-V
+    # reader declares its optimizer dependency separately.
+    list(APPEND conditional_private_depends SPIRV-Tools)
 endif()
 
 if (DAWN_ENABLE_OPENGL)

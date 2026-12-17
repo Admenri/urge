@@ -27,6 +27,8 @@ def main() -> int:
     parser.add_argument("--rgss", type=int, nargs="+", choices=(1, 2, 3), default=(1, 2, 3))
     parser.add_argument("--backend", default="")
     parser.add_argument("--video-driver", default="", help="Select and verify the SDL video driver")
+    parser.add_argument("--image-codecs", action="store_true",
+                        help="Test the full desktop image codecs, including AVIF and APNG")
     parser.add_argument("--timeout", type=float, default=60)
     args = parser.parse_args()
     if not 0 < args.timeout <= 300 or any(c in args.backend for c in "\r\n"):
@@ -42,6 +44,13 @@ def main() -> int:
         shutil.copy2(engine, target)
         for dll in engine.parent.glob("*.dll"):
             shutil.copy2(dll, directory / dll.name)
+        if args.image_codecs:
+            fixtures = ROOT / "third_party/SDL_image/test"
+            codecs = directory / "codecs"
+            codecs.mkdir()
+            for name in ("sample.avif", "sample.bmp", "sample.jpg", "sample.tga", "sample.webp",
+                         "rgbrgb.ani", "rgbrgb.avifs", "rgbrgb.gif", "rgbrgb.png", "rgbrgb.webp"):
+                shutil.copyfile(fixtures / name, codecs / name)
         (directory / "Data").mkdir()
         suffix = {1: "rxdata", 2: "rvdata", 3: "rvdata2"}[version]
         (directory / "Data" / f"Scripts.{suffix}").write_bytes(packed)

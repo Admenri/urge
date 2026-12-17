@@ -26,6 +26,20 @@ def expect_gpu_error
   raise 'expected RGSSError'
 end
 
+def read_invalid_image
+  Image.from_dump('not an image')
+end
+
+check('Ruby stack trace includes the caller of a failing native binding') do
+  begin
+    read_invalid_image
+    raise 'invalid image was accepted'
+  rescue RGSSError => error
+    frame = error.backtrace_locations.find { |location| location.base_label == 'read_invalid_image' }
+    assert(frame && frame.lineno > 0 && !frame.path.empty?, 'missing Ruby source location')
+  end
+end
+
 def expect_range_error
   begin
     yield
@@ -382,6 +396,33 @@ check('shadow outputs survive disabling their producer and release on rename or 
   expect_gpu_error { graph.get_texture('next_shadow') }
 ensure
   world.dispose if world
+end
+
+if File.directory?('codecs')
+  Dir.glob('codecs/sample.*').each do |path|
+    check("Image reads #{path} and writes PNG") do
+      image = Image.new(path)
+      assert([image.width, image.height] == [23, 42], 'wrong image dimensions')
+      image.save_file('roundtrip.png')
+      copy = Image.new('roundtrip.png')
+      assert(copy.to_dump == image.to_dump, 'PNG round trip changed pixels')
+    ensure
+      copy.dispose if copy
+      image.dispose if image
+    end
+  end
+
+  Dir.glob('codecs/rgbrgb.*').each do |path|
+    check("Animation reads #{path}") do
+      animation = Animation.new(path)
+      assert(animation.count == 6 && animation.delays.all?(&:positive?), 'lost animation frames or timing')
+      frame = animation.frame(0)
+      assert(frame.get_pixel(0, 0).red > 240, 'expected a red first frame')
+    ensure
+      frame.dispose if frame
+      animation.dispose if animation
+    end
+  end
 end
 
 check('Image Marshal shares its binary PNG format with Bitmap') do

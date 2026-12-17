@@ -10,7 +10,7 @@
 cmake --build --preset win64-vendored-ruby --target Game
 python -I tools/tests/test_binding_constants.py
 python -I tools/tests/test_network_bindings.py
-python -I tools/tests/network/run.py --engine build/win64-vendored-ruby/app/RelWithDebInfo/Game.exe
+python -I tools/tests/network/run.py --engine build/win64-vendored-ruby/app/Release/Game.exe
 ```
 
 默认逐一运行 RGSS1、RGSS2、RGSS3。可用 `--rgss 3` 单独运行，或用 `--backend d3d12` 更换图形后端（默认自动选择）。每个子进程默认限时 60 秒，支持 `--timeout`。运行失败返回非零退出码；日志、Ruby 逐项结果与临时游戏保存在输出打印的 `build/network-integration/run-*` 目录中。

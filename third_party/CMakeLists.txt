@@ -2,6 +2,12 @@ cmake_minimum_required(VERSION 3.30)
 
 set(BUILD_SHARED_LIBS OFF)
 
+# Give the ELF linker function/data granularity for --gc-sections on Game.
+if(ANDROID OR CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  add_compile_options(
+    "$<$<AND:$<CONFIG:Release,RelWithDebInfo,MinSizeRel>,$<COMPILE_LANGUAGE:C,CXX>>:-ffunction-sections;-fdata-sections>")
+endif()
+
 # Public EDB bundles use the portable Monocypher 4.0.3 primitives.
 add_subdirectory(monocypher)
 
@@ -28,11 +34,32 @@ if(ANDROID)
 else()
   set(SDL_STATIC ON)
 endif()
+# Dawn owns rendering. Keep SDL's window, surface and graphics API support
+# (including Metal views and GL contexts), but skip its own rendering drivers.
+set(SDL_RENDER OFF)
+set(SDL_GPU OFF)
+set(SDL_CAMERA OFF)
+set(SDL_TRAY OFF)
+# This SDL revision always compiles the Cocoa notification implementation.
+if(NOT APPLE)
+  set(SDL_NOTIFICATION OFF)
+endif()
+
+# Image and Bitmap load through SDL_image's generic dispatch, including
+# animations. Only PNG is written (Image#save_file and image dumps).
 set(SDLIMAGE_VENDORED OFF)
+foreach(format ANI AVIF BMP GIF JPG TGA WEBP)
+  set(SDLIMAGE_${format}_SAVE OFF)
+endforeach()
 
 # miniaudio renders into a buffer the engine hands to SDL, so it must not open
 # a sound card of its own: SDL owns the device and the format negotiation.
 set(MINIAUDIO_NO_DEVICEIO ON)
+# AudioService supplies decoded data sources directly to ma_sound. It owns
+# asset I/O and streaming, and never records or synthesizes test signals.
+set(MINIAUDIO_NO_RESOURCE_MANAGER ON)
+set(MINIAUDIO_NO_ENCODING ON)
+set(MINIAUDIO_NO_GENERATION ON)
 set(MINIAUDIO_DEBUG_OUTPUT OFF)
 
 # ---------------------------------------------------------------------------
@@ -321,7 +348,22 @@ else()
   # A Null adapter satisfies the Core request without rendering, preventing
   # automatic selection from retrying with OpenGL/ES in compatibility mode.
   set(DAWN_ENABLE_NULL OFF CACHE BOOL "Enable Dawn's Null backend" FORCE)
-  add_subdirectory(dawn EXCLUDE_FROM_ALL)
+  # URGE only submits WGSL. Keep the WGSL reader and every backend writer
+  # (in particular SPIR-V output for Vulkan), but omit the reverse conversion.
+  set(TINT_BUILD_SPV_READER OFF)
+  set(TINT_BUILD_WGSL_WRITER OFF)
+  # OpenGL/ES uses the Null writer to reflect compute workgroup sizes.
+  set(TINT_BUILD_NULL_WRITER ON)
+  include(cmake/dawn-backends.cmake)
+  block()
+    # Favor size for the shader compiler and WebGPU implementation only.
+    if(MSVC)
+      add_compile_options("$<$<CONFIG:Release,RelWithDebInfo>:/Os>")
+    elseif(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
+      add_compile_options("$<$<CONFIG:Release,RelWithDebInfo>:-Os>")
+    endif()
+    add_subdirectory(dawn EXCLUDE_FROM_ALL)
+  endblock()
   target_link_libraries(urge-webgpu INTERFACE dawn::webgpu_dawn)
   foreach(backend D3D11 D3D12 METAL VULKAN DESKTOP_GL OPENGLES)
     if(DAWN_ENABLE_${backend})

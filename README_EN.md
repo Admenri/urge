@@ -118,14 +118,14 @@ cmake --build --preset win64-vendored-ruby
 
 Output:
 
-- RelWithDebInfo: `build/win64-vendored-ruby/app/RelWithDebInfo/Game.exe`
+- Release: `build/win64-vendored-ruby/app/Release/Game.exe`
 - Debug build: `cmake --build --preset win64-vendored-ruby-debug`, output in `build/win64-vendored-ruby/app/Debug/Game.exe`
 
 Without the preset, you can supply your own generator:
 
 ```bash
 cmake -S . -B build -G "Visual Studio 18 2026" -A x64
-cmake --build build --config RelWithDebInfo --target Game
+cmake --build build --config Release --target Game
 ```
 
 With a different Visual Studio version, replace `-G` / `-A` with the generator that matches your environment.
@@ -258,9 +258,11 @@ MyGame/
 
 **Optional Windows console**: add the exact standalone command-line token `console` (for example, `Game console test` or `Game.exe console test`), or set `WinConsole=true` in the game INI's `[Platform]` section. Either dynamically allocates a console and routes C / Ruby / engine / SDL stdout and stderr to it. Existing `test` / `debug` / `btest` arguments still work, and log files such as `Game.log` are still written. The `console` switch applies only to that launch and is not saved to the INI; `WinConsole` defaults to `false`, and changes to this INI setting take effect on the next start.
 
+Ruby exceptions retain script names, methods and line numbers in `Exception#backtrace`. Native stacks in release builds can show module names and offsets without separate debug symbols.
+
 **Windows crash reports**: an unhandled native exception produces matching `.txt` and `.dmp` files in the game's `crash/` directory. If it is not writable, the engine tries `%LOCALAPPDATA%\URGE\crash`, then `%TEMP%\URGE-crash`. Set `URGE_CRASH_DIR` to try another directory first, `URGE_CRASH_DIALOG=0` to suppress the dialog, or `URGE_CRASH_DUMP=0` to disable capture.
 
-Start with the exception code, faulting module and call stack in the `.txt`. For more detail, open the `.dmp` in WinDbg with the `Game.pdb` from the same build. An attached debugger or immediate termination by another process or the OS can bypass the in-process handler. To verify a build, run the [crash integration test](tools/tests/crash/run.py): `python tools/tests/crash/run.py --engine <path to Game.exe>`.
+Start with the exception code, faulting module and call stack in the `.txt`. Open the `.dmp` in WinDbg to inspect threads and registers. For source lines, build with `RelWithDebInfo` or `Debug` and keep the matching `Game.pdb`. An attached debugger or immediate termination by another process or the OS can bypass the in-process handler.
 
 **MacOS**: put the executable file 'Game' into the game directory. Alternatively you can launch URGE.app select game.
 
@@ -350,6 +352,7 @@ Additional notes:
 
 | Option | Default | Description |
 | --- | --- | --- |
+| `URGE_DAWN_BACKENDS` | `auto` | Comma-separated graphics backends to compile into native builds. Web uses browser WebGPU. |
 | `URGE_RUNNER_MODEL` | Desktop / Android: `poll`; Web: `fiber` | Which side owns the frame loop: the engine's main loop (`poll`) or SDL's callback loop (`fiber`) |
 | `URGE_ENABLE_VIDEO` | Desktop / Android `ON`; Web `OFF` | WebM / AV1 video playback |
 | `URGE_ENABLE_NETWORK` | All platforms `ON` | HTTP `Fetch` and `WebSocket` (the web build uses the browser's own implementation) |
@@ -360,6 +363,15 @@ Additional notes:
 | `URGE_WEB_EMBED_ASSETS` | `OFF` | Pack the game into a single `Game.data` |
 | `URGE_BUILD_ACS_PACK` | `ON` | Build the `.acs` container packer when `admenri/` is present |
 | `URGE_EMSDK` / `URGE_ANDROID_NDK` | auto-detected | Explicit Emscripten SDK / Android NDK paths |
+
+For a smaller build targeting known devices, choose the Dawn backends at configure time.
+
+```sh
+cmake --preset win64-vendored-ruby "-DURGE_DAWN_BACKENDS=d3d11,d3d12"
+cmake --preset android-arm64 -DURGE_DAWN_BACKENDS=vulkan
+```
+
+Windows supports `d3d11,d3d12,vulkan,opengl`, Linux supports `vulkan,opengl,opengles`, Android supports `vulkan,opengles`, and macOS uses `metal`. Only the selected backends and their shader writers are built. Runtime selection and fallback are limited to these backends. Reconfigure with `-DURGE_DAWN_BACKENDS=auto` to restore Dawn's platform defaults and any existing `DAWN_ENABLE_*` overrides.
 
 > `URGE_WIN7_COMPAT` only handles certain Win8+ imports; it does not make Dawn’s graphics backends supported on Windows 7.
 

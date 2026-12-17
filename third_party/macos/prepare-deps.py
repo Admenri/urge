@@ -127,11 +127,13 @@ def main():
     cmake_dep("webp", "third_party/SDL_image/external/libwebp",
               [f"-DWEBP_BUILD_{option}=OFF" for option in ("ANIM_UTILS", "CWEBP", "DWEBP", "GIF2WEBP", "IMG2WEBP", "VWEBP", "WEBPINFO", "WEBPMUX", "EXTRAS")]
               + ["-DWEBP_BUILD_LIBWEBPMUX=ON"])
+    # SDL_image reads AVIF, while all image writes use PNG.
     cmake_dep("aom", "third_party/SDL_image/external/aom",
               [f"-DENABLE_{option}=OFF" for option in ("DOCS", "EXAMPLES", "TESTDATA", "TESTS", "TOOLS")]
-              + ["-DCONFIG_AV1_ENCODER=1", "-DCONFIG_AV1_DECODER=1"])
+              + ["-DCONFIG_AV1_ENCODER=0", "-DCONFIG_AV1_DECODER=1"])
     cmake_dep("avif", "third_party/SDL_image/external/libavif",
-              ["-DAVIF_CODEC_AOM=SYSTEM", "-DAVIF_CODEC_DAV1D=OFF", "-DAVIF_LIBYUV=OFF",
+              ["-DAVIF_CODEC_AOM=SYSTEM", "-DAVIF_CODEC_AOM_ENCODE=OFF", "-DAVIF_CODEC_AOM_DECODE=ON",
+               "-DAVIF_CODEC_DAV1D=OFF", "-DAVIF_LIBYUV=OFF",
                "-DAVIF_BUILD_APPS=OFF", "-DAVIF_BUILD_TESTS=OFF", "-DAVIF_ZLIBPNG=OFF", "-DAVIF_JPEG=OFF"])
     for name, options, subdir in (
         ("brotli", ["-DBROTLI_DISABLE_TESTS=ON", "-DBROTLI_BUILD_TOOLS=OFF"], ""),

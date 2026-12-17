@@ -121,14 +121,14 @@ cmake --build --preset win64-vendored-ruby
 
 产物：
 
-- Release 配置（RelWithDebInfo）：`build/win64-vendored-ruby/app/RelWithDebInfo/Game.exe`
+- Release 配置：`build/win64-vendored-ruby/app/Release/Game.exe`
 - 调试构建：`cmake --build --preset win64-vendored-ruby-debug`，产物位于 `build/win64-vendored-ruby/app/Debug/Game.exe`
 
 不使用预设时，也可以自行指定生成器：
 
 ```bash
 cmake -S . -B build -G "Visual Studio 18 2026" -A x64
-cmake --build build --config RelWithDebInfo --target Game
+cmake --build build --config Release --target Game
 ```
 
 使用其他 Visual Studio 版本时，把 `-G` / `-A` 换成与你的环境对应的生成器即可。
@@ -252,9 +252,11 @@ MyGame/
 
 **Windows 可选控制台**：启动时添加完全匹配的独立参数 `console`（例如 `Game console test` 或 `Game.exe console test`），或在游戏 INI 的 `[Platform]` 段设置 `WinConsole=true`，即可动态创建控制台，将 C / Ruby / 引擎 / SDL 的标准输出与标准错误路由到该窗口。原有 `test` / `debug` / `btest` 参数仍正常生效，日志文件（如 `Game.log`）仍正常写入。命令行 `console` 仅对本次启动有效，不会写回 INI；`WinConsole` 默认 `false`，修改此 INI 设置在下次启动时生效。
 
+Ruby 的 `Exception#backtrace` 保留脚本名、方法和行号。默认发布构建无需独立符号文件即可记录原生调用栈，游戏代码通常显示为模块名和偏移量。
+
 **Windows 崩溃报告**：未处理的原生异常会在游戏目录的 `crash/` 下留下同名的 `.txt` 和 `.dmp`。写不进去时，依次尝试 `%LOCALAPPDATA%\URGE\crash`、`%TEMP%\URGE-crash`。`URGE_CRASH_DIR` 可指定优先目录，`URGE_CRASH_DIALOG=0` 可关闭弹窗，`URGE_CRASH_DUMP=0` 可关闭捕获。
 
-先看 `.txt` 中的异常码、故障模块和调用栈；需要进一步定位时，用 WinDbg 打开 `.dmp`，并加载同一次构建的 `Game.pdb`。调试器接管、外部强制结束进程或系统直接终止进程时，引擎内的处理器不能保证留下报告。可用 [崩溃转储回归测试](tools/tests/crash/run.py) 验证当前构建：`python tools/tests/crash/run.py --engine <Game.exe 路径>`。
+先看 `.txt` 中的异常码、故障模块和调用栈；用 WinDbg 打开 `.dmp` 可查看线程和寄存器。若要定位源码行号，需在构建时选择 `RelWithDebInfo` 或 `Debug` 并保存同一次构建的 `Game.pdb`。调试器接管、外部强制结束进程或系统直接终止进程时，引擎内的处理器不能保证留下报告。
 
 **MacOS**: 将Game可执行文件放入游戏目录，确保具有可执行权限。或使用URGE.app启动后选择游戏目录来启动游戏。 
 
@@ -344,6 +346,7 @@ C = Space,Return,pad:a
 
 | 选项 | 默认值 | 说明 |
 | --- | --- | --- |
+| `URGE_DAWN_BACKENDS` | `auto` | 原生构建要编入的图形后端，多个名称用英文逗号分隔。Web 使用浏览器 WebGPU。 |
 | `URGE_RUNNER_MODEL` | 桌面 / Android：`poll`；Web：`fiber` | 帧循环归属：引擎主循环（`poll`）或 SDL 回调循环（`fiber`） |
 | `URGE_ENABLE_VIDEO` | 桌面 / Android `ON`；Web `OFF` | WebM / AV1 视频播放 |
 | `URGE_ENABLE_NETWORK` | 全平台 `ON` | HTTP `Fetch` 与 `WebSocket`（Web 端使用浏览器自带实现） |
@@ -354,6 +357,15 @@ C = Space,Return,pad:a
 | `URGE_WEB_EMBED_ASSETS` | `OFF` | 将游戏打包为单个 `Game.data` |
 | `URGE_BUILD_ACS_PACK` | `ON` | 存在 `admenri/` 时构建 `.acs` 容器打包工具 |
 | `URGE_EMSDK` / `URGE_ANDROID_NDK` | 自动探测 | 显式指定 Emscripten SDK / Android NDK 路径 |
+
+按需精简 Dawn 时，在配置命令中指定目标设备需要的后端。例如：
+
+```sh
+cmake --preset win64-vendored-ruby "-DURGE_DAWN_BACKENDS=d3d11,d3d12"
+cmake --preset android-arm64 -DURGE_DAWN_BACKENDS=vulkan
+```
+
+Windows 支持 `d3d11,d3d12,vulkan,opengl`，Linux 支持 `vulkan,opengl,opengles`，Android 支持 `vulkan,opengles`，macOS 使用 `metal`。只编入选定后端及对应的着色器编译器。运行时只能在已编入的后端中选择或回退。重新配置时传入 `-DURGE_DAWN_BACKENDS=auto` 可恢复 Dawn 的平台默认值和已有的 `DAWN_ENABLE_*` 设置。
 
 > `URGE_WIN7_COMPAT` 只处理部分 Win8+ 静态导入，不能保证 Dawn 图形后端在 Windows 7 上运行。
 

@@ -1,0 +1,8 @@
+{
+  global:
+    SDL_main;
+    Java_*;
+    JNI_*;
+  local:
+    *;
+};

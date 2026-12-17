@@ -44,16 +44,16 @@ jobs:
             if ($line -match "^18") { $generator = "Visual Studio 18 2026" }
           }
           Write-Host "URGE: generator = $generator"
-          cmake -S . -B build/ci -G $generator -A x64 -DCMAKE_BUILD_TYPE=RelWithDebInfo
+          cmake -S . -B build/ci -G $generator -A x64 -DCMAKE_BUILD_TYPE=Release
 
       - name: Build
-        run: cmake --build build/ci --config RelWithDebInfo --target Game
+        run: cmake --build build/ci --config Release --target Game
 
       - name: Stage
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
-          Copy-Item build/ci/app/RelWithDebInfo/Game.exe dist/urge-windows-x64.exe
+          Copy-Item build/ci/app/Release/Game.exe dist/urge-windows-x64.exe
           Copy-Item build/ci/app/audio-codec-licenses.txt dist/audio-codec-licenses.txt
           Copy-Item build/ci/app/ruby-encoding-licenses.txt dist/ruby-encoding-licenses.txt
           Copy-Item -Recurse build/ci/app/dawn-licenses dist/dawn-licenses
@@ -118,7 +118,7 @@ jobs:
           engine=build/linux-artifact-check/urge-linux-amd64/Game
           test -x "$engine"
           cmp dist/urge-linux-amd64/Game "$engine"
-          xvfb-run -a python3 tools/tests/gpu/run.py --engine "$engine" --backend vulkan
+          xvfb-run -a python3 tools/tests/gpu/run.py --engine "$engine" --backend vulkan --image-codecs
           xvfb-run -a python3 tools/tests/gpu/run.py --engine "$engine" --backend opengl --video-driver x11
           xvfb-run -a python3 tools/tests/network/run.py --engine "$engine" --backend vulkan
           # With Vulkan unavailable, auto-selection must still render via GL/ES.

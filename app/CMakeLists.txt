@@ -55,6 +55,30 @@ endif()
 
 target_link_libraries(Game PUBLIC urge-core urge-binding)
 
+# Static libraries can pull in entire translation units for a single symbol.
+# Discard unreachable functions and data while retaining debug builds as-is.
+set(_urge_optimized "$<CONFIG:Release,RelWithDebInfo,MinSizeRel>")
+if(MSVC)
+  target_link_options(Game PRIVATE "$<${_urge_optimized}:/OPT:REF;/INCREMENTAL:NO>")
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+  # Strip symbol tables while retaining Mach-O unwind information.
+  target_link_options(Game PRIVATE
+    "$<${_urge_optimized}:LINKER:-dead_strip,-no_exported_symbols,-S,-x>")
+elseif(EMSCRIPTEN)
+  # Preserve function names for browser stacks without embedding DWARF.
+  target_link_options(Game PRIVATE "$<$<CONFIG:RelWithDebInfo>:-g0;--profiling-funcs>")
+elseif(ANDROID OR CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  target_link_options(Game PRIVATE "$<${_urge_optimized}:LINKER:--gc-sections>")
+  if(ANDROID)
+    # libmain.so otherwise exports every dependency, rooting even unused
+    # code. SDLActivity looks up SDL_main by name in this library.
+    set(_urge_exports "${CMAKE_CURRENT_SOURCE_DIR}/platform/android.exports")
+    target_link_options(Game PRIVATE
+      "$<${_urge_optimized}:LINKER:--version-script=${_urge_exports}>")
+    set_property(TARGET Game APPEND PROPERTY LINK_DEPENDS "${_urge_exports}")
+  endif()
+endif()
+
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT ANDROID
    AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
   # Ship the C++ runtime with Game instead of requiring the build machine's
