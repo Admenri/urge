@@ -415,7 +415,16 @@ void BindingMain::InitializeInterpreter(urge::ExceptionState& exception_state) {
     return;
   }
 
-  std::vector<uint8_t> buffer(1024);
+  z_stream stream{};
+  std::vector<uint8_t> buffer;
+  buffer.reserve(64 * 1024);
+  std::array<uint8_t, 64 * 1024> chunk;  // 固定输出块
+  int ret = inflateInit(&stream);
+  if (ret != Z_OK) {
+    exception_state.Throw(urge::ExceptionState::kRGSSError,
+                          "inflateInit failed");
+    return;
+  }
   for (long i = 0; i < RARRAY_LEN(scripts); ++i) {
     VALUE script = rb_ary_entry(scripts, i);
     if (!RB_TYPE_P(script, T_ARRAY) || RARRAY_LEN(script) < 3)
@@ -425,29 +434,31 @@ void BindingMain::InitializeInterpreter(urge::ExceptionState& exception_state) {
     if (!RB_TYPE_P(compressed, T_STRING))
       continue;
 
-    int result = 0;
-    uLongf input_size = RSTRING_LEN(compressed);
-    uLongf output_size;
-    do {
-      output_size = static_cast<uLongf>(buffer.size());
-      result = ::uncompress(
-          buffer.data(), &output_size,
-          reinterpret_cast<const Bytef*>(RSTRING_PTR(compressed)), input_size);
-      if (result == Z_BUF_ERROR)
-        buffer.resize(buffer.size() + 1024);
-    } while (result == Z_BUF_ERROR);
-    if (result != Z_OK) {
-      exception_state.Throw(urge::ExceptionState::kRGSSError,
-                            "failed to decompress script");
-      return;
+    stream.next_in = reinterpret_cast<Bytef*>(RSTRING_PTR(compressed));
+    stream.avail_in = static_cast<uInt>(RSTRING_LEN(compressed));
+    while (true) {
+      stream.next_out = chunk.data();
+      stream.avail_out = static_cast<uInt>(chunk.size());
+      ret = inflate(&stream, Z_NO_FLUSH);
+      size_t produced = chunk.size() - stream.avail_out;
+      buffer.insert(buffer.end(), chunk.data(), chunk.data() + produced);
+      if (ret == Z_STREAM_END)
+        break;
+      if (ret != Z_OK) {
+        inflateEnd(&stream);
+        exception_state.Throw(urge::ExceptionState::kRGSSError,
+                              "failed to decompress script");
+        return;
+      }
     }
-
     VALUE script_str =
-        rb_str_new(reinterpret_cast<const char*>(buffer.data()), output_size);
+        rb_str_new(reinterpret_cast<const char*>(buffer.data()), buffer.size());
     script_str = TagUTF8IfValid(script_str);
     rb_ary_store(script, 2, script_str);
+    buffer.clear();
+    inflateReset(&stream);
   }
-
+  inflateEnd(&stream);
   rb_gv_set("$RGSS_SCRIPTS", scripts);
 }
 
